@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>36 Test-time Scaling - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>36 Test-time Scaling</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>大语言模型的性能提升传统上依赖两条路径：<strong>增大模型参数</strong>（Training-time Scaling）和<strong>增加训练数据</strong>。然而，这两条路径正面临瓶颈：</p>
+<p>1. <strong>算力成本</strong>：训练万亿参数模型的成本已达数千万美元，继续增大参数的边际收益递减<br>2. <strong>数据枯竭</strong>：高质量文本数据即将耗尽，数据增长驱动力减弱<br>3. <strong>推理任务的天花板</strong>：对于复杂数学、编程、逻辑推理任务，单纯增大模型参数并不能突破性能瓶颈——模型"知道"答案但"推理过程"不够深入</p>
+<p>2024 年，OpenAI o1 和 DeepSeek-R1 的出现开辟了第三条路径：<strong>推理时扩展（Test-time Scaling）</strong>。核心思想是：<strong>与其盲目扩大训练模型参数，不如在推理（Inference）阶段给模型分配更多的计算预算，让模型"想得更久、想得更深"。</strong></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想：用推理算力换性能</h4>
+<p>Test-time Scaling 的本质是：<strong>在输出最终答案前，让模型生成大量的"思维链"推理 Token</strong>。这些 Token 是模型的"内部思考过程"，不直接展示给用户，但它们让模型能够：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>分解问题</strong>：将复杂问题拆解为子问题</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>自我验证</strong>：生成候选解后检查是否正确</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>自我纠错</strong>：发现推理错误后回溯修正</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>多路径探索</strong>：尝试不同解题路径，选择最优</li></ul>
+推理计算成本随生成的思维 Token 总数 $N_{\text{infer}}$ 线性增加，而性能与之呈<strong>对数比例</strong>上升——即计算量翻倍，性能提升一个固定增量（收益递减但持续增长）。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<table><thead><tr><th>阶段</th><th>代表</th><th>扩展维度</th><th>核心思想</th></tr></thead><tbody><tr><td>2020-2023</td><td>GPT-3, Chinchilla, LLaMA</td><td>训练参数 + 数据</td><td>更大的模型 = 更好的性能</td></tr><tr><td>2022-2023</td><td>Chain-of-Thought, Self-Consistency</td><td>推理策略</td><td>让模型展示推理过程</td></tr><tr><td>2024</td><td>OpenAI o1, DeepSeek-R1</td><td>推理时计算量</td><td>用更多推理算力换更深思考</td></tr><tr><td>2025+</td><td>Test-time Scaling Laws</td><td>推理算力缩放定律</td><td>推理算力的幂律增长</td></tr></tbody></table>Test-time Scaling 标志着 AI 从"训练驱动"向"训练 + 推理双驱动"的范式转变。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.4 两种 Test-time Scaling 范式</h4>
+<p>1. <strong>内部扩展（Internal Scaling）</strong>：模型自身学会在输出前生成大量推理 Token（如 o1、R1）。通过 RL 训练让模型"学会思考"。<br>2. <strong>外部扩展（External Scaling）</strong>：在模型外部增加搜索/验证框架（如 MCTS、Beam Search、多路径采样 + 投票）。模型本身不变，推理框架更复杂。</p>
+<p>实际系统通常是两者的结合。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>计算位置</th><th>需要额外训练？</th><th>推理算力</th><th>代表</th></tr></thead><tbody><tr><td>贪心解码</td><td>推理</td><td>否</td><td>1x</td><td>标准 LLM</td></tr><tr><td>Chain-of-Thought</td><td>推理</td><td>否（提示工程）</td><td>2-5x</td><td>CoT prompting</td></tr><tr><td>Self-Consistency</td><td>推理</td><td>否</td><td>Mx</td><td>多路径投票</td></tr><tr><td>Beam Search</td><td>推理</td><td>否</td><td>Bx</td><td>经典搜索</td></tr><tr><td>MCTS + PRM</td><td>推理</td><td>是（训练 PRM）</td><td>10-100x</td><td>AlphaCode, o1</td></tr><tr><td>RL 推理训练</td><td>训练 + 推理</td><td>是（大规模 RL）</td><td>10-1000x</td><td>o1, R1</td></tr><tr><td>增大模型参数</td><td>训练</td><td>是</td><td>1x</td><td>GPT-3, LLaMA</td></tr></tbody></table>### 10.1 Test-time Scaling vs Training-time Scaling
+<table><thead><tr><th>方面</th><th>Training-time Scaling</th><th>Test-time Scaling</th></tr></thead><tbody><tr><td>成本位置</td><td>训练阶段（一次性）</td><td>推理阶段（每次调用）</td></tr><tr><td>边际成本</td><td>低（训练完后推理便宜）</td><td>高（每次推理都消耗算力）</td></tr><tr><td>适用场景</td><td>通用能力提升</td><td>困难推理任务</td></tr><tr><td>灵活性</td><td>低（模型固定）</td><td>高（可动态调整预算）</td></tr></tbody></table>### 10.2 内部扩展 vs 外部扩展
+<table><thead><tr><th>方面</th><th>内部扩展（o1/R1）</th><th>外部扩展（MCTS/投票）</th></tr></thead><tbody><tr><td>模型修改</td><td>需要 RL 训练</td><td>不需要</td></tr><tr><td>灵活性</td><td>模型自主决定思考量</td><td>框架控制搜索策略</td></tr><tr><td>透明度</td><td>思维链可能隐藏</td><td>搜索过程可审计</td></tr><tr><td>适用模型</td><td>专用推理模型</td><td>任意 LLM</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Chain-of-Thought</strong>（Wei et al., 2022）：推理链的奠基工作</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Self-Consistency</strong>（Wang et al., 2022）：多路径采样 + 投票</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Tree of Thoughts</strong>（Yao et al., 2023）：树结构推理搜索</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>OpenAI o1 技术博客</strong>（2024）：产品级 Test-time Scaling 的里程碑</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DeepSeek-R1 论文</strong>（2024）：纯 RL 训练推理能力的实践</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Scaling LLM Test-Time Compute</strong>（Snell et al., 2024）：推理算力缩放定律的系统研究</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Let's Verify Step by Step</strong>（Lightman et al., 2023）：过程奖励模型（PRM）的训练与应用</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>AlphaCode</strong>（Li et al., 2022）：MCTS + LLM 在编程竞赛中的应用</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>对数缩放定律</td><td>描述推理计算量与性能的幂律关系</td></tr><tr><td>蒙特卡洛采样</td><td>从模型分布中采样多条推理路径</td></tr><tr><td>蒙特卡洛树搜索（MCTS）</td><td>在推理状态空间中搜索最优思维路径</td></tr><tr><td>价值函数 $Q(s,a)$</td><td>评估某个思维步骤的价值/期望回报</td></tr><tr><td>多数投票（Majority Voting）</td><td>多路径采样后选择出现频率最高的答案</td></tr><tr><td>自一致性（Self-Consistency）</td><td>多条推理路径一致性的概率度量</td></tr><tr><td>贝叶斯最优选择</td><td>基于验证器评分选择最优答案的数学框架</td></tr><tr><td>过程奖励模型（PRM）</td><td>对推理过程中间步骤打分，引导搜索</td></tr></tbody></table>### 2.1 对数缩放定律
+<p>Test-time Scaling 的经验公式：</p>
+<p>$$\text{Performance}(N_{\text{infer}}) = a \cdot \log(N_{\text{infer}}) + b$$</p>
+<p>其中 $N_{\text{infer}}$ 是推理时生成的总 Token 数，$a$ 和 $b$ 是任务和模型相关的常数。这意味着推理算力翻倍带来固定的性能增量。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 蒙特卡洛树搜索（MCTS）</h4>
+<p>MCTS 将推理过程建模为树搜索：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>状态 $s$</strong>：当前已生成的思维链前缀</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>动作 $a$</strong>：生成下一个思维 Token / 步骤</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>价值 $Q(s,a)$</strong>：从状态 $s$ 执行动作 $a$ 后，到达正确答案的期望概率</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>选择策略</strong>：UCB（Upper Confidence Bound）平衡探索与利用</li></ul><br>$$\text{UCB}(s, a) = Q(s, a) + c \cdot \sqrt{\frac{\ln N(s)}{N(s, a)}}$$</p>
+<p>其中 $N(s)$ 是状态 $s$ 被访问的次数，$N(s,a)$ 是动作 $a$ 从状态 $s$ 被选择的次数，$c$ 是探索常数。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 经典单路径解码</h4>
+<p>在标准自回归解码中，每步选择概率最大的 Token（贪心解码）或采样一个 Token：</p>
+<p>$$y_t = \arg\max_{y} P(y \mid x, y_{<t})$$</p>
+<p>生成是单路径的，计算量等于输出长度。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 多路径采样 + 验证器选择</h4>
+<p>Test-time Scaling 的基本框架：采样 $M$ 条推理路径，用验证器评分，选最优：</p>
+<p>$$\boxed{Y_{\text{best}} = \arg\max_{Y_i} \text{Verifier}(Y_i) \cdot P(Y_i \mid X)}$$</p>
+<p>其中：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$Y_i$ 是第 $i$ 条采样路径的完整输出（含思维链 + 答案）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$P(Y_i \mid X) = \prod_{t=1}^{|Y_i|} P(y_{i,t} \mid X, y_{i,<t})$ 是该路径的生成概率</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{Verifier}(Y_i)$ 是验证器对路径 $Y_i$ 的评分（可以是 ORM、PRM 或 LLM-as-Judge）</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 多数投票（Majority Voting）</h4></p>
+<p>最简单的聚合策略：采样 $M$ 条路径，提取各自答案，选出现频率最高的：</p>
+<p>$$Y_{\text{best}} = \text{mode}(\text{answer}(Y_1), \text{answer}(Y_2), \dots, \text{answer}(Y_M))$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 自一致性加权投票</h4>
+<p>更精细的版本：按路径概率加权投票：</p>
+<p>$$Y_{\text{best}} = \arg\max_{a} \sum_{i: \text{answer}(Y_i)=a} P(Y_i \mid X)$$</p>
+<p>即对每个候选答案 $a$，将所有产出该答案的路径概率求和，选总概率最大的答案。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 过程奖励模型（PRM）引导搜索</h4>
+<p>PRM 对推理过程的每一步打分。设路径 $Y_i = (s_1, s_2, \dots, s_L)$，PRM 给出每步分数 $r(s_1), r(s_2), \dots, r(s_L)$。路径总分为：</p>
+<p>$$R(Y_i) = \sum_{l=1}^{L} r(s_l) \quad \text{（求和）}$$</p>
+<p>$$\text{或} \quad R(Y_i) = \prod_{l=1}^{L} \sigma(r(s_l)) \quad \text{（乘积，}\sigma\text{为sigmoid）}$$</p>
+<p>搜索时优先扩展 $R$ 高的路径。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.6 MCTS 的 UCB 选择</h4>
+<p>在树搜索中，从状态 $s$ 选择动作 $a$ 的策略：</p>
+<p>$$a^* = \arg\max_a \left[ Q(s, a) + c \cdot \sqrt{\frac{\ln N(s)}{N(s, a)}} \right]$$</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$Q(s, a)$：利用项（exploitation），选择已知价值高的动作</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$c \cdot \sqrt{\ln N(s) / N(s,a)}$：探索项（exploration），优先选择探索次数少的动作</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$c$：探索常数，平衡利用与探索</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.7 推理计算量与性能的缩放关系</h4>
+<p>经验缩放定律：</p>
+<p>$$\text{Accuracy}(C) = \alpha \cdot \log(C) + \beta$$</p>
+<p>其中 $C$ 是推理计算预算（总生成 Token 数），$\alpha > 0$。这意味着：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">推理算力增加 10 倍 → 准确率增加 $\alpha \cdot \log(10) \approx 2.3\alpha$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">收益递减但持续增长，不像训练缩放那样有明显的饱和点</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.8 训练算力 vs 推理算力的权衡</h4></p>
+<p>给定总计算预算 $C_{\text{total}} = C_{\text{train}} + C_{\text{infer}}$，最优分配取决于任务难度：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>简单任务</strong>：大部分预算给训练，推理用少量算力即可</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>困难任务</strong>：训练预算达到一定阈值后，推理算力的边际收益更高</li></ul>
+这解释了为什么 o1/R1 在困难推理任务上优势明显，但在简单任务上与普通模型差距不大。
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 设定</h4>
+<p>让一个 7B 模型解一道奥数题：</p>
+<p>> "求所有正整数 $n$，使得 $n^2 + 2n + 2$ 是完全平方数。"</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 经典模式（无 Test-time Scaling）</h4>
+<p>模型直接输出答案：</p>
+<p><pre><code class="language-text">n = 1 时，1+2+2=5 不是完全平方数... 答案：无解。</code></pre></p>
+<p>准确率约 15%（模型经常在中间推理出错但不自知）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 Test-time Scaling 模式（多路径采样 + 投票）</h4>
+<p>采样 $M=8$ 条推理路径：</p>
+<table><thead><tr><th>路径</th><th>推理过程摘要</th><th>答案</th><th>路径概率</th></tr></thead><tbody><tr><td>1</td><td>设 $n^2+2n+2=k^2$，变形为 $(n+1)^2+1=k^2$...</td><td>$n=0$（非正整数，排除）</td><td>0.12</td></tr><tr><td>2</td><td>$(n+1)^2+1=k^2 \Rightarrow k^2-(n+1)^2=1$...</td><td>无正整数解</td><td>0.18</td></tr><tr><td>3</td><td>直接枚举 $n=1,2,3,4,5$，均不是完全平方数</td><td>无正整数解</td><td>0.15</td></tr><tr><td>4</td><td>$(k-n-1)(k+n+1)=1$，因式分解...</td><td>无正整数解</td><td>0.20</td></tr><tr><td>5</td><td>设 $k=n+1$，则 $k^2=(n+1)^2 < n^2+2n+2$...</td><td>无正整数解</td><td>0.16</td></tr><tr><td>6</td><td>枚举到 $n=10$ 就停了，错误结论</td><td>$n=7$</td><td>0.08</td></tr><tr><td>7</td><td>因式分解正确，推导完整</td><td>无正整数解</td><td>0.06</td></tr><tr><td>8</td><td>中间计算错误</td><td>$n=3$</td><td>0.05</td></tr></tbody></table>多数投票：6/8 条路径给出"无正整数解"，选择该答案。<strong>准确率提升至约 80%。</strong>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.4 计算量对比</h4>
+<table><thead><tr><th>模式</th><th>生成 Token 数</th><th>准确率</th></tr></thead><tbody><tr><td>经典模式</td><td>~50</td><td>15%</td></tr><tr><td>8 路径采样</td><td>~400 (8×50)</td><td>80%</td></tr></tbody></table>计算量增加 8 倍，准确率从 15% 提升到 80%。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.5 PRM 引导搜索的例子</h4>
+<p>如果使用 PRM 引导搜索，模型在路径 6（枚举到 $n=10$ 就停了）的中间步骤会被 PRM 打低分：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">步骤"枚举到 $n=10$ 就停" → PRM 评分 $r = -0.8$（不合理，应继续或用代数方法）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">搜索框架会在此处回溯，尝试其他路径</li></ul>
+这比纯多数投票更高效——不需要完整生成错误路径就能及早剪枝。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 多路径采样 + 多数投票</h4>
+<p><pre><code class="language-python">import torch
+
+def parallel_sampling_and_vote(model, prompt, num_paths=8, max_new_tokens=256):
+    &quot;&quot;&quot;
+    并行采样多条推理路径，用多数投票选择最终答案
+    &quot;&quot;&quot;
+    all_answers = []
+    all_probs = []
+
+    for i in range(num_paths):
+        # 每条路径用不同的随机种子（或不同 temperature）采样
+        with torch.no_grad():
+            output = model.generate(
+                prompt,
+                max_new_tokens=max_new_tokens,
+                do_sample=True,          # 采样模式（非贪心）
+                temperature=0.7,         # 适度随机，保证多样性
+                top_p=0.95,
+            )
+        # 提取答案（假设答案在 &quot;Answer:&quot; 之后）
+        answer = extract_answer(output)
+        # 计算路径的生成概率
+        log_prob = compute_sequence_logprob(model, output, prompt)
+
+        all_answers.append(answer)
+        all_probs.append(log_prob)
+
+    # 多数投票（按路径概率加权）
+    answer_votes = {}
+    for ans, prob in zip(all_answers, all_probs):
+        if ans not in answer_votes:
+            answer_votes[ans] = 0.0
+        answer_votes[ans] += torch.exp(prob).item()  # 加概率权重
+
+    best_answer = max(answer_votes, key=answer_votes.get)
+    return best_answer, answer_votes</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 PRM 引导的 Best-First Search</h4>
+<p><pre><code class="language-python">import heapq
+
+def prm_guided_search(model, prm_model, prompt, max_steps=100, beam_width=4):
+    &quot;&quot;&quot;
+    用过程奖励模型引导的 Best-First Search
+    &quot;&quot;&quot;
+    # 优先队列：(累积分数, 当前路径)
+    queue = [(-0.0, prompt)]  # 负号因为 heapq 是最小堆
+    best_solution = None
+    best_score = float(&#x27;-inf&#x27;)
+
+    for step in range(max_steps):
+        if not queue:
+            break
+
+        # 取出当前得分最高的路径
+        neg_score, current_path = heapq.heappop(queue)
+        current_score = -neg_score
+
+        # 生成下一步的候选
+        with torch.no_grad():
+            candidates = model.generate(
+                current_path,
+                max_new_tokens=32,
+                do_sample=True,
+                temperature=0.8,
+                num_return_sequences=beam_width,
+            )
+
+        for cand in candidates:
+            # PRM 对新步骤打分
+            step_score = prm_model.score_step(cand)
+            total_score = current_score + step_score
+
+            # 检查是否完成
+            if is_complete(cand):
+                if total_score &gt; best_score:
+                    best_score = total_score
+                    best_solution = cand
+            else:
+                heapq.heappush(queue, (-total_score, cand))
+
+        # 只保留 top-K 路径（剪枝）
+        if len(queue) &gt; beam_width * 10:
+            queue = heapq.nsmallest(beam_width * 5, queue)
+
+    return best_solution</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 逐行解释</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>do_sample=True, temperature=0.7</code>：采样模式是 Test-time Scaling 的基础。贪心解码只会产生一条路径，无法多路径探索。temperature 控制随机性——太高路径质量差，太低路径缺乏多样性。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>num_return_sequences=beam_width</code>：一次生成多个候选，减少前向传播次数。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>compute_sequence_logprob</code>：计算整条路径的对数概率，用于加权投票。概率高的路径更可信。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>prm_model.score_step(cand)</code>：PRM 对推理步骤打分，引导搜索朝高质量方向前进。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>heapq</code> 优先队列：Best-First Search 的核心数据结构，始终扩展当前最优路径。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>is_complete(cand)</code>：判断路径是否已产出最终答案，完成则记录，未完成则继续扩展。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.1 采样温度与多样性</h4>
+<p>多路径采样有效的前提是路径有<strong>多样性</strong>。如果 temperature 太低，所有路径几乎相同，投票无意义。常用 temperature 范围 0.5-1.0。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.2 验证器的质量</h4>
+<p>验证器（Verifier / PRM）的质量直接决定 Test-time Scaling 的上限：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>弱验证器</strong>：无法区分正确和错误路径，多路径采样退化为随机猜测</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>强验证器</strong>：能准确识别正确推理，搜索效率大幅提升</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>LLM-as-Judge</strong>：用另一个 LLM（或自身）作为验证器，灵活但可能引入偏差</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.3 自我纠错能力</h4></p>
+<p>Test-time Scaling 的关键前提是模型具备<strong>自我纠错（Self-Correction）</strong>能力。如果模型无法识别自己的错误，生成更多 Token 只会累积错误，而非修正。这是为什么 o1/R1 需要通过 RL 训练来强化纠错能力。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.4 推理预算分配</h4>
+<p>不同难度的问题需要不同的推理预算。简单问题用少量算力即可，困难问题需要大量搜索。自适应预算分配（根据问题难度动态调整 $N_{\text{infer}}$）是工程优化的关键。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.5 思维链的可见性</h4>
+<p>o1/R1 的思维链通常是<strong>隐藏的</strong>（不展示给用户），只输出最终答案。这带来两个问题：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">用户无法审计推理过程</li><li style="margin-bottom: 5px; color: var(--text-secondary);">思维链 Token 仍消耗算力但不产生用户可见输出</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.6 奖励欺骗（Reward Hacking）</h4></p>
+<p>RL 训练推理能力时，模型可能学会"钻空子"——生成看似合理但实际错误的推理链来骗取奖励。需要设计鲁棒的奖励函数和验证机制。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.1 Chain-of-Thought（Wei et al., 2022）</h4>
+<p>CoT 是 Test-time Scaling 的思想先驱。它发现让模型在输出答案前先输出推理步骤，能显著提升推理任务性能。但 CoT 只是单路径的，没有利用多路径搜索。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.2 Self-Consistency（Wang et al., 2022）</h4>
+<p>Self-Consistency 在 CoT 基础上引入多路径采样 + 多数投票，是 Test-time Scaling 的最简单形式。它不需要额外训练，纯推理时优化。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.3 OpenAI o1（2024）</h4>
+<p>o1 是第一个将 Test-time Scaling 作为核心范式的产品级模型。它通过大规模 RL 训练让模型学会在输出前生成数千 Token 的内部思维链，在数学、编程等推理任务上达到 PhD 级别表现。o1 的发布标志着"推理算力"成为与"训练算力"同等重要的维度。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.4 DeepSeek-R1（2024）</h4>
+<p>R1 通过纯 RL（GRPO）训练推理能力，无需过程奖励模型，仅用最终答案的正确性作为奖励。R1 证明了即使没有昂贵的 PRM 标注，也能通过 RL 激发强大的推理能力。R1 的思维链是可见的，具有极高的透明度。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.5 Test-time Scaling Laws（Snell et al., 2024）</h4>
+<p>系统性地研究了推理计算量与性能的缩放关系，发现：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">在固定推理预算下，较小模型 + 更多推理算力可以超越较大模型 + 较少推理算力</li><li style="margin-bottom: 5px; color: var(--text-secondary);">存在最优的模型大小与推理算力分配，取决于任务难度</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 采样数量 $M$ 的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$M$ 太少（如 2-4）：投票统计性不足</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$M$ 太多（如 100+）：计算成本高，边际收益递减</li><li style="margin-bottom: 5px; color: var(--text-secondary);">经验值：$M=8\sim32$ 是常见范围，困难任务可增加到 64-128</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.2 采样温度</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">简单任务：temperature 0.3-0.5（路径质量高，少量采样即可）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">困难任务：temperature 0.7-1.0（需要更多多样性来探索不同解法）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 搜索深度 vs 宽度</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>深度优先</strong>：生成更长的思维链，适合需要多步推理的问题</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>宽度优先</strong>：多路径并行探索，适合有多种可能解法的问题</li><li style="margin-bottom: 5px; color: var(--text-secondary);">实际系统中通常结合两者（如 MCTS）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.4 何时停止搜索</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>固定预算</strong>：生成 $N$ 个 Token 后停止（简单但可能浪费或不足）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>置信度阈值</strong>：当某答案的投票占比超过阈值（如 80%）时停止</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong> diminishing returns</strong>：当连续 $K$ 步搜索未改善最优解时停止</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "生成更多 Token 一定更好"</h4>
+<p>错误。如果模型缺乏自我纠错能力，更多 Token 只会累积错误。Test-time Scaling 的前提是模型能利用额外算力进行有效推理和纠错。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "Test-time Scaling 可以替代训练"</h4>
+<p>错误。推理算力扩展和训练算力扩展是互补的，不是替代关系。模型需要足够的训练来获得基础能力，推理扩展才能在此基础上深化。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "多路径采样总是有效"</h4>
+<p>不一定。如果问题只有唯一正确解法且模型很难采到正确路径（概率极低），多路径采样需要极大的 $M$ 才能覆盖正确答案，效率低下。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 "思维链越长越好"</h4>
+<p>过长思维链可能引入更多错误累积点。最优思维链长度取决于任务复杂度和模型能力。过长的链还增加延迟和成本。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.5 忽视验证器的偏差</h4>
+<p>验证器本身可能有偏差（如偏好某些答案格式）。如果验证器有偏差，搜索会朝偏差方向收敛，而非真正的最优解。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Test-time Compute Explorer</h3>
+            <p class="description">增加推理计算预算（即推理时生成的 Token 数量），观察推理树是如何自动扩增深度与广度，从而提高最终解答成功率的。</p>
+
+            <div class="control-group">
+                <label for="tt-budget">推理计算预算 (Tokens Limit): <span id="tt-budget-val">1000</span></label>
+                <input type="range" id="tt-budget" min="500" max="4000" step="500" value="1000">
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1.2fr; gap:15px; margin-top:20px;">
+                <div class="card math-block" style="background:rgba(255,255,255,0.015); border-color:var(--border); text-align:center;">
+                    <h5>预测奥数题成功概率</h5>
+                    <div id="tt-prob-out" style="font-size:2.2rem; font-weight:bold; color:var(--success);">35%</div>
+                </div>
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <div class="card math-block" style="background: rgba(0, 242, 254, 0.05); border-color: var(--accent); font-size:0.85rem;">
+                        <strong>推理扩展定律：</strong><br>
+                        当允许模型生成更长的思维链（CoT）或采样多条搜索路径时，正确答案的概率会像训练 Scaling Law 一样稳步向上扩展。
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function runTtSim() {
+                const budget = parseInt(document.getElementById('tt-budget').value);
+                document.getElementById('tt-budget-val').textContent = budget;
+
+                // Simple simulated accuracy scaling: y = 20 + 20 * log2(budget/500)
+                const logRatio = Math.log2(budget / 500);
+                const acc = Math.min(95, 25 + 22 * logRatio);
+
+                document.getElementById('tt-prob-out').textContent = acc.toFixed(0) + "%";
+            }
+
+            document.getElementById('tt-budget').addEventListener('input', runTtSim);
+            runTtSim();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

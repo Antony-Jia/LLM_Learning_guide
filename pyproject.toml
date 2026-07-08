@@ -1,0 +1,10 @@
+[project]
+name = "transformer-math-guide"
+version = "0.1.0"
+description = "Learning notes and PyTorch examples for Transformer math modules"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false
+

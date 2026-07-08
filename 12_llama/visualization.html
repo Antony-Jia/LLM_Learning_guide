@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>12 LLaMA - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>12 LLaMA</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>LLaMA（Large Language Model Meta AI）是 Meta AI 于 2023 年 2 月发布的开源大语言模型系列，它并非某一项单一技术的发明，而是将近年来 Transformer 架构改进的"集大成者"。它的出现标志着开源大模型生态的真正起飞——此后 Alpaca、Vicuna、CodeLlama、Chinese-LLaMA 等数十个衍生模型几乎都建立在 LLaMA 架构之上。</p>
+<p>LLaMA 的核心贡献不在于提出全新结构，而在于<strong>把三大已知的改进点融合进一个干净、可复现、训练稳定的现代 Transformer 架构</strong>中，这三大改进分别是：</p>
+<p>1. <strong>RMSNorm（Root Mean Square Normalization，均方根归一化）</strong>：替代传统的 LayerNorm，去掉"减均值"步骤，只做方差归一化，从而减少约 $7\%\sim64\%$ 的归一化计算时间，同时保持甚至略优于 LayerNorm 的精度。<br>2. <strong>SwiGLU（Swish-Gated Linear Unit）激活函数</strong>：替代传统的 ReLU/GELU，在 FFN（前馈网络）中引入门控机制。配合将隐藏层维度从 $4d$ 调整为 $\frac{2}{3} \times 4d$ 以保持参数量相当。<br>3. <strong>RoPE（Rotary Position Embedding，旋转位置编码）</strong>：替代绝对位置编码或可学习位置编码，将位置信息以旋转矩阵的方式注入到 Query 和 Key 向量中，使得相对位置关系天然蕴含在注意力内积中，并具备良好的长度外推能力。</p>
+<p>此外，LLaMA 还采用了 <strong>Pre-Norm</strong> 结构（归一化在注意力/FFN 之前而非之后）、<strong>PaLM 风格的 FFN</strong>、使用 <strong>AdamW 优化器</strong> 与 <strong>cosine 学习率调度</strong>、训练上下文长度 2048（LLaMA-1）/4096（LLaMA-2）等工程细节。</p>
+<p>在 Transformer 发展史中，LLaMA 的位置可以概括为：<strong>GPT 系列证明了"Decoder-only + 大数据 + 大算力"的路线可行，而 LLaMA 则把这条路线的工程细节开源化、标准化，成为后续几乎所有开源模型的事实基线</strong>。理解 LLaMA 的每一个组件，就等于理解了 2023 年以后主流大模型的标准架构。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>特性</th><th>原始 Transformer</th><th>GPT-2/3</th><th>LLaMA</th></tr></thead><tbody><tr><td>归一化</td><td>LayerNorm (Post-Norm)</td><td>LayerNorm (Pre-Norm)</td><td>RMSNorm (Pre-Norm)</td></tr><tr><td>激活函数</td><td>ReLU</td><td>GELU</td><td>SwiGLU</td></tr><tr><td>位置编码</td><td>正弦绝对</td><td>可学习绝对</td><td>RoPE 旋转</td></tr><tr><td>FFN 矩阵数</td><td>2</td><td>2</td><td>3</td></tr><tr><td>Linear bias</td><td>有</td><td>有</td><td>无</td></tr><tr><td>上下文长度</td><td>512</td><td>1024/2048</td><td>2048/4096+</td></tr></tbody></table><strong>与 LLaMA-2 的区别</strong>：LLaMA-2 主要变化是上下文长度增至 4096、使用 GQA（Grouped-Query Attention）减少 KV cache 显存、训练数据更多更干净、引入 RLHF（对话版）。架构层面变化不大。
+<p><strong>与 Mistral/Mixtral 的区别</strong>：Mistral 在 LLaMA 基础上加入 SWA（Sliding Window Attention）和 GQA；Mixtral 进一步引入 MoE（Mixture of Experts）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>LLaMA 论文</strong>：Touvron et al., "LLaMA: Open and Efficient Foundation Language Models", 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>LLaMA-2 技术报告</strong>：Touvron et al., "Llama 2: Open Foundation and Fine-Tuned Chat Models", 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>RMSNorm</strong>：Zhang & Sennrich, "Root Mean Square Layer Normalization", NeurIPS 2019.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>SwiGLU</strong>：Shazeer, "GLU Variants Improve Transformer", 2020.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>RoPE</strong>：Su et al., "RoFormer: Enhanced Transformer with Rotary Position Embedding", 2021. 博客原文见苏剑林科学空间。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>长度外推</strong>：NTK-aware scaling, YaRN, LongRoPE 等后续工作。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>代码参考</strong>：Meta 官方 <code>llama</code> 仓库、HuggingFace <code>transformers</code> 中 <code>LlamaModel</code> 实现。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>均方根 (RMS, Root Mean Square)</td><td>用于 RMSNorm，对特征维度做缩放标准化，省去减均值步骤</td></tr><tr><td>期望与方差</td><td>理解为什么 RMSNorm 可以省略均值中心化而仍能稳定训练</td></tr><tr><td>Swish 激活函数 $\text{swish}(x) = x \cdot \sigma(\beta x)$</td><td>构成 SwiGLU 的非线性部分</td></tr><tr><td>门控线性单元 (GLU)</td><td>理解 FFN 中"门控"如何动态调节信息通过比例</td></tr><tr><td>复数与欧拉公式 $e^{i\theta} = \cos\theta + i\sin\theta$</td><td>理解 RoPE 将位置编码为旋转角的核心数学工具</td></tr><tr><td>旋转矩阵</td><td>RoPE 在二维平面上的几何表示，推广到高维即分块对角旋转</td></tr><tr><td>内积与正交变换不变性</td><td>证明 RoPE 下 $q_m^T k_n$ 只依赖相对位置 $m-n$</td></tr><tr><td>矩阵分块对角</td><td>将二维旋转推广到 $d$ 维向量的分块旋转实现</td></tr></tbody></table>### 2.1 均方根 (RMS) 的直觉
+<p>给定向量 $x \in \mathbb{R}^d$，其 RMS 定义为：</p>
+<p>$$\text{RMS}(x) = \sqrt{\frac{1}{d}\sum_{i=1}^d x_i^2}$$</p>
+<p>它衡量的是向量的"平均能量"（二次度量）。在 RMSNorm 中，我们用 RMS 作为归一化分母，将向量缩放到单位能量尺度，再用可学习参数 $\gamma$ 恢复尺度。与 LayerNorm 相比，它省去了 $\mu = \frac{1}{d}\sum x_i$ 的计算和减法，在硬件上更友好。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 Swish 与 GLU 的组合</h4>
+<p>Swish 是一个光滑非单调函数：$\text{swish}(x) = x \cdot \sigma(\beta x)$，当 $\beta=1$ 时即 $\text{SiLU}(x) = x\sigma(x)$。GLU 的思想是用一个分支的 sigmoid 输出作为"门"来控制另一个分支的通过量。SwiGLU 就是把 GLU 中的 sigmoid 替换为 Swish。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 复数旋转与 RoPE</h4>
+<p>在复平面上，乘以 $e^{i\theta}$ 等价于将向量逆时针旋转 $\theta$ 角度。RoPE 正是利用这一点：把 Query/Key 向量两两分组视为复数，对第 $m$ 个位置的向量乘以 $e^{im\theta_i}$（$\theta_i$ 是该维度对的位置频率），从而把"绝对位置 $m$"编码为"旋转角度 $m\theta_i$"。两个旋转后的复数内积只与角度差 $(m-n)\theta_i$ 有关，因此注意力分数天然只依赖相对位置。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 RMSNorm</h4>
+<p>RMSNorm 的计算分为两步。第一步计算均方根：</p>
+<p>$$\text{RMS}(x) = \sqrt{\frac{1}{d}\sum_{i=1}^d x_i^2 + \epsilon}$$</p>
+<p>其中 $\epsilon$ 是防止除零的小常数（通常 $10^{-6}$）。第二步做归一化并施加可学习缩放：</p>
+<p>$$\bar{x}_i = \frac{x_i}{\text{RMS}(x)}, \qquad y_i = \gamma_i \bar{x}_i$$</p>
+<p><strong>与 LayerNorm 的对比</strong>：LayerNorm 先减均值再除标准差：</p>
+<p>$$\text{LN}(x)_i = \gamma_i \frac{x_i - \mu}{\sqrt{\frac{1}{d}\sum_j (x_j-\mu)^2 + \epsilon}} + \beta_i$$</p>
+<p>RMSNorm 去掉了 $\mu$ 和 $\beta$（偏移项）。论文作者 Zhang & Sennrich（2019）通过实验证明：<strong>归一化的核心作用在于稳定方尺度，而非中心化</strong>，因此去掉均值项几乎不影响效果，但显著降低计算量。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 SwiGLU 前馈网络</h4>
+<p>传统 FFN 为 $\text{FFN}(x) = W_2 \cdot \text{ReLU}(W_1 x)$。LLaMA 采用 SwiGLU：</p>
+<p>$$\text{FFN}_{\text{SwiGLU}}(x) = W_2 \cdot \big( \text{SiLU}(W_1 x) \otimes (W_3 x) \big)$$</p>
+<p>其中 $\otimes$ 为逐元素乘法，$\text{SiLU}(x) = x\sigma(x)$。这里有三个权重矩阵 $W_1, W_2, W_3$（比传统多一个门控矩阵 $W_3$）。为了保持总参数量与标准 FFN 相当，LLaMA 将中间维度设为 $\frac{2}{3} \times 4d$（并取 256 的倍数）。</p>
+<p><strong>直觉</strong>：$W_3 x$ 产生一个"门控信号"，$W_1 x$ 经过 SiLU 非线性后再与门控相乘，模型可以动态决定哪些特征通道被放大、哪些被抑制。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 RoPE 旋转位置编码</h4>
+<p>设 Query/Key 向量维度为 $d$（偶数），将其分为 $d/2$ 个二维子空间。对位置 $m$，定义频率向量：</p>
+<p>$$\theta_i = 10000^{-2i/d}, \quad i = 0, 1, \dots, d/2-1$$</p>
+<p>对第 $m$ 个位置的向量 $x \in \mathbb{R}^d$，RoPE 将其第 $(2i, 2i+1)$ 维视为一个二维平面，施加旋转角 $m\theta_i$：</p>
+<p>$$\begin{pmatrix} x_{2i}' \\ x_{2i+1}' \end{pmatrix} = \begin{pmatrix} \cos(m\theta_i) & -\sin(m\theta_i) \\ \sin(m\theta_i) & \cos(m\theta_i) \end{pmatrix} \begin{pmatrix} x_{2i} \\ x_{2i+1} \end{pmatrix}$$</p>
+<p>等价的复数形式为：$x_{2i}' + i\,x_{2i+1}' = (x_{2i} + i\,x_{2i+1}) \cdot e^{im\theta_i}$。</p>
+<p><strong>关键性质证明</strong>：设 $q_m, k_n$ 分别为位置 $m, n$ 的 Query 和 Key，经 RoPE 旋转后为 $\tilde{q}_m, \tilde{k}_n$。其内积：</p>
+<p>$$\tilde{q}_m^T \tilde{k}_n = \text{Re}\left( \sum_i (q_{2i}+iq_{2i+1})(k_{2i}+ik_{2i+1})^* e^{i(m-n)\theta_i} \right)$$</p>
+<p>可见内积只依赖相对位置 $m-n$，这正是 RoPE 相对位置编码能力的数学根源。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 整体前向流程</h4>
+<p>LLaMA 一个 Decoder 层的前向传播（Pre-Norm）：</p>
+<p>$$h = x + \text{Attn}(\text{RMSNorm}(x))$$<br>$$out = h + \text{FFN}_{\text{SwiGLU}}(\text{RMSNorm}(h))$$</p>
+<p>其中 Attn 使用 RoPE 编码的 Q/K 和 causal mask。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 RMSNorm 手算</h4>
+<p>设某 token 的表征向量 $x = [3.0, 4.0]$，$d=2$，$\epsilon=0$，$\gamma=[1.0, 1.0]$：</p>
+<p>1. 均方和：$3^2 + 4^2 = 9 + 16 = 25$<br>2. 均值平方：$25 / 2 = 12.5$<br>3. 均方根：$\text{RMS} = \sqrt{12.5} \approx 3.5355$<br>4. 归一化：$\bar{x} = [3.0/3.5355, 4.0/3.5355] \approx [0.8486, 1.1314]$<br>5. 缩放（$\gamma=1$）：$y \approx [0.8486, 1.1314]$</p>
+<p>验证：归一化后向量的 RMS 应为 1：$\sqrt{(0.8486^2 + 1.1314^2)/2} = \sqrt{(0.720+1.280)/2} = \sqrt{1.0} = 1$ ✓</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 SwiGLU 手算</h4>
+<p>设 $x = [1.0, 2.0]$，$W_1 = \begin{pmatrix}1 & 0\\0 & 1\end{pmatrix}$，$W_3 = \begin{pmatrix}1 & 0\\0 & 1\end{pmatrix}$，$W_2 = \begin{pmatrix}1 & 1\end{pmatrix}$：</p>
+<p>1. $W_1 x = [1.0, 2.0]$，$\text{SiLU}([1, 2]) = [1\cdot\sigma(1), 2\cdot\sigma(2)] \approx [0.731, 1.762]$<br>2. $W_3 x = [1.0, 2.0]$（门控信号）<br>3. 逐元素乘：$[0.731 \times 1.0, 1.762 \times 2.0] = [0.731, 3.524]$<br>4. $W_2$ 投影：$0.731 + 3.524 = 4.255$</p>
+<p>对比 ReLU FFN：$\text{ReLU}([1,2]) = [1,2]$，$W_2[1,2]=3$。SwiGLU 通过门控让输出更大且更平滑。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 RoPE 手算</h4>
+<p>设 $d=2$（仅一对），$\theta_0 = 1$（简化），位置 $m=2$ 的 Query $q = [1, 0]$：</p>
+<p>旋转角 $\phi = m\theta = 2 \text{ rad} \approx 114.59°$：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\cos(2) \approx -0.416$，$\sin(2) \approx 0.909$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\tilde{q} = [1 \times (-0.416) - 0 \times 0.909, \; 1 \times 0.909 + 0 \times (-0.416)] = [-0.416, 0.909]$</li></ul><br>位置 $n=0$ 的 Key $k=[1,0]$，旋转角 $0$，$\tilde{k}=[1,0]$。</p>
+<p>注意力分数：$\tilde{q}^T \tilde{k} = -0.416 \times 1 + 0.909 \times 0 = -0.416$。</p>
+<p>若 $n=1$，$\tilde{k} = [\cos 1, \sin 1] \approx [0.540, 0.841]$，分数 $= -0.416\times0.540 + 0.909\times0.841 \approx -0.225 + 0.765 = 0.540 = \cos(2-1) = \cos 1$ ✓</p>
+<p>这验证了注意力分数 $= \cos(m-n)$，只依赖相对位置。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 RMSNorm</h4>
+<p><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class RMSNorm(nn.Module):
+    def __init__(self, dim, eps=1e-6):
+        super().__init__()
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(dim))  # gamma, 初始化为1
+
+    def forward(self, x):
+        # x: (batch, seq, dim)
+        # 计算均方：沿最后一维取均值
+        variance = x.pow(2).mean(-1, keepdim=True)       # (batch, seq, 1)
+        # 归一化：x / sqrt(var + eps)，用 rsqrt 加速
+        x_normed = x * torch.rsqrt(variance + self.eps)  # (batch, seq, dim)
+        # 施加可学习缩放
+        return x_normed * self.weight                     # (batch, seq, dim)</code></pre></p>
+<p>逐行解释：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>x.pow(2)</code>：对每个元素平方，即 $x_i^2$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>.mean(-1, keepdim=True)</code>：沿特征维取均值，得到 $\frac{1}{d}\sum x_i^2$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>torch.rsqrt</code>：计算 $1/\sqrt{\cdot}$，比先 <code>sqrt</code> 再除法更快。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>self.weight</code>：即 $\gamma$，形状 <code>(dim,)</code>，广播到 <code>(batch, seq, dim)</code>。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 SwiGLU FFN</h4></p>
+<p><pre><code class="language-python">class SwiGLU(nn.Module):
+    def __init__(self, dim, hidden_dim):
+        super().__init__()
+        # hidden_dim 通常取 (2/3)*4*dim 并对齐到 256 的倍数
+        self.w1 = nn.Linear(dim, hidden_dim, bias=False)  # gate projection
+        self.w2 = nn.Linear(hidden_dim, dim, bias=False)  # down projection
+        self.w3 = nn.Linear(dim, hidden_dim, bias=False)  # up projection
+        self.swish = nn.SiLU()  # SiLU(x) = x * sigmoid(x)
+
+    def forward(self, x):
+        # x: (batch, seq, dim) -&gt; (batch, seq, hidden)
+        return self.w2(self.swish(self.w1(x)) * self.w3(x))</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 RoPE</h4>
+<p><pre><code class="language-python">def precompute_freqs_cis(dim, max_seq_len, theta=10000.0):
+    # 频率向量 theta_i = 10000^(-2i/d), i=0..d/2-1
+    freqs = 1.0 / (theta ** (torch.arange(0, dim, 2)[:dim//2].float() / dim))
+    t = torch.arange(max_seq_len).float()          # 位置 m
+    freqs = torch.outer(t, freqs)                  # (max_seq_len, d/2)
+    freqs_cis = torch.polar(torch.ones_like(freqs), freqs)  # 复数 e^{i*m*theta}
+    return freqs_cis
+
+def apply_rotary_emb(x, freqs_cis):
+    # x: (batch, seq, dim) -&gt; 视为复数 (batch, seq, d/2)
+    x_ = torch.view_as_complex(x.float().reshape(*x.shape[:-1], -1, 2))
+    # 旋转：逐元素复数乘法
+    x_out = torch.view_as_real(x_ * freqs_cis).flatten(-2)
+    return x_out.type_as(x)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.4 完整 Decoder 层组装</h4>
+<p><pre><code class="language-python">class LlamaDecoderLayer(nn.Module):
+    def __init__(self, dim, n_heads, hidden_dim, max_seq_len):
+        super().__init__()
+        self.norm1 = RMSNorm(dim)
+        self.attn = nn.MultiheadAttention(dim, n_heads, batch_first=True)
+        # 实际中 attn 内部会注入 RoPE
+        self.norm2 = RMSNorm(dim)
+        self.ffn = SwiGLU(dim, hidden_dim)
+
+    def forward(self, x, freqs_cis):
+        h = x + self.attn(self.norm1(x), ..., RoPE=freqs_cis)[0]
+        out = h + self.ffn(self.norm2(h))
+        return out</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong><code>torch.rsqrt</code> 的使用</strong>：它是计算 $1/\sqrt{x}$ 的专用算子，底层融合了平方根与除法，比分开调用快得多。在 RMSNorm 这种高频调用的模块中，这种优化能带来可观加速。<br>2. <strong>RMSNorm 没有 bias（$\beta$）</strong>：与 LayerNorm 不同，RMSNorm 只有 <code>weight</code>（$\gamma$），没有 <code>bias</code>。如果你看到某实现里 RMSNorm 有 bias，那不是标准实现。<br>3. <strong>Pre-Norm 而非 Post-Norm</strong>：LLaMA 在残差连接内部做归一化（<code>x + Sublayer(Norm(x))</code>），而非原始 Transformer 的 <code>Norm(x + Sublayer(x))</code>。Pre-Norm 训练更稳定，尤其对大模型。<br>4. <strong>SwiGLU 的三个矩阵</strong>：注意 $W_1, W_2, W_3$ 的维度。$W_1, W_3: d \to h$，$W_2: h \to d$。隐藏维度 $h$ 不是 $4d$ 而是 $\frac{2}{3}\cdot 4d$，因为多了一个矩阵。<br>5. <strong>RoPE 的实现方式</strong>：官方实现用复数乘法（<code>torch.view_as_complex</code>），但很多社区实现用实数三角函数直接构造旋转矩阵。两者数学等价，但复数版本更简洁。<br>6. <strong>RoPE 的频率预计算</strong>：<code>freqs_cis</code> 是预计算的，形状 <code>(max_seq_len, d/2)</code>，它与 batch 无关，只需计算一次并缓存。推理时若序列长度超过 <code>max_seq_len</code> 需要重新计算或做长度外推（如 NTK-aware scaling）。<br>7. <strong>无 bias 的 Linear 层</strong>：LLaMA 的所有 <code>nn.Linear</code>（包括 Q/K/V/O 投影和 FFN）都不使用 bias，这与原始 Transformer 不同，减少了少量参数且对大模型无明显负面影响。<br>8. <strong>因果掩码（Causal Mask）</strong>：Decoder-only 模型必须使用下三角掩码，确保位置 $m$ 只能注意到 $\le m$ 的位置。RoPE 不改变这一点，掩码仍需显式施加。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <p><strong>论文</strong>：Touvron et al., "LLaMA: Open and Efficient Foundation Language Models", Meta AI, 2023.</p>
+<p><strong>时代背景</strong>：2022 年 GPT-3/3.5 已证明大模型路线可行，但权重闭源、细节不公开。学术界急需一个"可复现的基线"。Meta 的核心观点是：<strong>在足够多的高质量数据上训练（而非单纯追求参数量），较小的模型也能达到顶尖性能</strong>。LLaMA-13B 在多数基准上超过 GPT-3 (175B)，LLaMA-65B 接近 PaLM-540B。</p>
+<p><strong>三大改进的来源</strong>：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">RMSNorm 来自 Zhang & Sennrich (2019) 的 NeurIPS 论文，证明去均值不影响效果。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">SwiGLU 来自 Shazeer (2020) 的 "GLU Variants Improve Transformer"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">RoPE 来自 Su et al. (2021) 的 RoFormer 论文，由苏剑林提出。</li></ul><br>LLaMA 的贡献在于<strong>整合与验证</strong>：在一个统一的开源框架中证明这些改进的组合确实优于传统 GPT 架构。</p>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <p>1. <strong>RMSNorm 的 $\epsilon$ 选择</strong>：通常用 $10^{-6}$。如果训练中出现 NaN，可以尝试 $10^{-5}$。过大的 $\epsilon$ 会削弱归一化效果。<br>2. <strong>SwiGLU 隐藏维度计算</strong>：<code>hidden_dim = int(2/3 * 4 * dim)</code>，然后向上取整到 256 的倍数。例如 $d=4096$ 时，$4d=16384$，$\frac{2}{3}\times 16384 \approx 10923$，取整到 $11008$。<br>3. <strong>RoPE 的 $\theta$ 基底</strong>：默认 10000。LLaMA-2 长上下文版本会调整基底（如改为 1000000）以支持更长序列。基底越大，低频维度旋转越慢，长距离衰减更平缓。<br>4. <strong>上下文长度外推</strong>：RoPE 本身有一定外推能力，但超过训练长度后注意力分数会退化。常见对策：<strong>NTK-aware scaling</strong>（调整频率基底）、<strong>Linear scaling</strong>（将位置缩放因子 $s$ 引入 $\theta_i \to \theta_i/s$）、<strong>YaRN</strong> 等。<br>5. <strong>学习率与调度</strong>：LLaMA 使用 cosine 衰减，warmup 约 2000 步，峰值学习率 $\sim 3\times 10^{-4}$（7B/13B）或 $1.5\times 10^{-4}$（65B）。<br>6. <strong>训练稳定性</strong>：Pre-Norm + RMSNorm 组合在大模型训练中非常稳定，很少需要 gradient clipping 之外的技巧。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"RMSNorm 就是 LayerNorm 去掉均值"</strong>——方向对但不完整。RMSNorm 同时去掉了偏移项 $\beta$，且理论上动机不同：RMSNorm 强调"能量归一化"而非"标准化"。<br>2. <strong>"RoPE 是绝对位置编码"</strong>——错误。RoPE 编码的是绝对位置（通过旋转角 $m\theta$），但其效果是相对的（内积只依赖 $m-n$）。它常被归类为"相对位置编码"。<br>3. <strong>"SwiGLU 就是 GLU 换激活"</strong>——基本正确，但要注意 SwiGLU 用的是 SiLU 而非 Swish（$\beta=1$ 的 Swish）。论文中两者混用，但实现里都是 SiLU。<br>4. <strong>"LLaMA 没有位置编码"</strong>——错误。LLaMA 用 RoPE，它是位置编码，只是以旋转方式注入而非加法方式。<br>5. <strong>"RMSNorm 省了计算所以精度低"</strong>——实验表明 RMSNorm 精度与 LayerNorm 相当甚至略优，因为减少了均值估计的噪声。<br>6. <strong>RoPE 应用对象搞错</strong>：RoPE 只施加于 Q 和 K，不施加于 V。施加于 V 会导致输出值随位置旋转，破坏信息内容。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>RMSNorm Step-by-Step Calculator</h3>
+            <p class="description">RMSNorm 移除了经典 LayerNorm 中的均值偏置项，仅用均方根进行缩放，极大加速了计算。输入一个 3D 向量测试：</p>
+
+            <div class="control-group">
+                <label>输入特征 [x1, x2, x3]:</label>
+                <div style="display:flex; gap:10px;">
+                    <input type="number" id="rm-x1" value="3.0" step="1" style="width:70px;">
+                    <input type="number" id="rm-x2" value="4.0" step="1" style="width:70px;">
+                    <input type="number" id="rm-x3" value="0.0" step="1" style="width:70px;">
+                    <button class="btn" id="rm-calc-btn">执行 RMS 归一化</button>
+                </div>
+            </div>
+
+            <div class="card math-block" style="background: rgba(0, 242, 254, 0.02); font-size:0.9rem; line-height:1.8;">
+                <h5>计算详情:</h5>
+                <div id="rm-log"></div>
+            </div>
+        </div>
+        <script>
+            function runRmsNorm() {
+                const x1 = parseFloat(document.getElementById('rm-x1').value) || 0;
+                const x2 = parseFloat(document.getElementById('rm-x2').value) || 0;
+                const x3 = parseFloat(document.getElementById('rm-x3').value) || 0;
+
+                const meanSq = (x1*x1 + x2*x2 + x3*x3) / 3.0;
+                const rms = Math.sqrt(meanSq + 1e-6);
+
+                const y1 = x1 / rms;
+                const y2 = x2 / rms;
+                const y3 = x3 / rms;
+
+                document.getElementById('rm-log').innerHTML = `
+                    1. 特征平方和 = <code>${x1.toFixed(1)}² + ${x2.toFixed(1)}² + ${x3.toFixed(1)}² = ${(x1*x1 + x2*x2 + x3*x3).toFixed(1)}</code><br>
+                    2. 均方值 (Mean Square) = <code>${meanSq.toFixed(4)}</code><br>
+                    3. 均方根 RMS = <code>√(${meanSq.toFixed(4)} + eps) = ${rms.toFixed(4)}</code><br>
+                    4. 归一化输出 = <strong>[ ${y1.toFixed(4)}, ${y2.toFixed(4)}, ${y3.toFixed(4)} ]</strong>
+                `;
+            }
+
+            document.getElementById('rm-calc-btn').addEventListener('click', runRmsNorm);
+            runRmsNorm();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

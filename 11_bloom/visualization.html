@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>11 BLOOM (ALiBi & Multilingual Vocabulary) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>11 BLOOM (ALiBi & Multilingual Vocabulary)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>BLOOM（BigScience Large Open-science Open-access Multilingual Language Model）是由 BigScience 项目组在 2022 年发布的 176B 参数开源多语言大语言模型。它的核心贡献在于两方面：一是<strong>大规模多语言预训练</strong>（覆盖 46 种自然语言和 13 种编程语言），二是<strong>采用 ALiBi 位置编码</strong>实现强大的上下文长度外推能力。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>传统大语言模型使用绝对位置编码（如可学习的位置 Embedding 或正弦位置编码），存在一个根本限制：<strong>模型只能在训练时见过的序列长度上推理</strong>。例如，如果训练时最大序列长度为 2048，那么推理时输入超过 2048 的文本，模型性能会急剧下降。</p>
+<p>BLOOM 采用的 ALiBi（Attention with Linear Biases）位置编码解决了这个问题：<strong>模型可以在比训练序列长度长得多的文本上进行推理，性能几乎不下降</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 ALiBi vs 传统位置编码</h4>
+<table><thead><tr><th>特性</th><th>绝对位置编码</th><th>ALiBi</th></tr></thead><tbody><tr><td>位置信息注入方式</td><td>加到 Embedding 上</td><td>加到注意力分数上</td></tr><tr><td>是否有可学习参数</td><td>有（或用正弦函数）</td><td>无</td></tr><tr><td>上下文外推能力</td><td>差（超出训练长度性能骤降）</td><td>强（可外推到数倍长度）</td></tr><tr><td>计算开销</td><td>额外的 Embedding 查找</td><td>仅在注意力分数上加偏置</td></tr><tr><td>相对位置感知</td><td>间接</td><td>直接</td></tr></tbody></table>### 1.3 多语言训练的挑战
+<table><thead><tr><th>挑战</th><th>BLOOM 的解决方案</th></tr></thead><tbody><tr><td>语言间数据量不平衡</td><td>按语言复杂度和资源量分配采样比例</td></tr><tr><td>不同语言的 Token 效率不同</td><td>使用多语言 BPE tokenizer（250K 词表）</td></tr><tr><td>评估困难</td><td>在多语言基准（xCopal, xStoryCloze 等）上评估</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>线性偏移惩罚</td><td>在注意力分数矩阵上叠加基于相对距离的负值偏置</td></tr><tr><td>几何级数</td><td>为不同注意力头分配不同的衰减斜率</td></tr><tr><td>Softmax 的平移不变性</td><td>理解为什么加性偏置等价于乘性权重调整</td></tr><tr><td>上下文外推的数学含义</td><td>理解为什么线性偏置在更长序列上仍然有效</td></tr></tbody></table>### 2.1 Softmax 的平移不变性
+<p>Softmax 函数具有平移不变性：对所有输入加上同一个常数 $c$，输出不变：</p>
+<p>$$\text{softmax}(x_i + c) = \frac{e^{x_i + c}}{\sum_j e^{x_j + c}} = \frac{e^c \cdot e^{x_i}}{e^c \sum_j e^{x_j}} = \text{softmax}(x_i)$$</p>
+<p>但 ALiBi 加的不是统一常数，而是与距离相关的差异化偏置 $-m \cdot (i-j)$，这会<strong>改变</strong>不同位置的相对权重：距离越远的位置，分数被减得越多，在 Softmax 后权重越低。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 几何级数斜率分配</h4>
+<p>ALiBi 为每个注意力头分配不同的斜率 $m_h$，形成一个几何级数：</p>
+<p>$$m_h = 2^{-\frac{8h}{H}}, \quad h = 1, 2, \dots, H$$</p>
+<p>对于 $H = 16$ 个头：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$m_1 = 2^{-8/16} = 2^{-0.5} \approx 0.707$（最大斜率，最强调局部）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$m_8 = 2^{-8 \times 8/16} = 2^{-4} = 0.0625$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$m_{16} = 2^{-8} \approx 0.0039$（最小斜率，最弱局部偏置，最关注全局）</li></ul><br>这种设计让不同头关注不同尺度的上下文范围。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 ALiBi 注意力分数</h4>
+<p>在计算第 $i$ 个 Query 和第 $j$ 个 Key 的注意力分数时，ALiBi 直接在点积结果上减去一个与相对距离成正比的线性偏置：</p>
+<p>$$\text{Score}_{i, j} = \frac{q_i k_j^T}{\sqrt{d_k}} - m_h \cdot (i - j)$$</p>
+<p>其中 $m_h$ 是第 $h$ 个注意力头的斜率常数。注意这里用的是 $i - j$（不是 $|i-j|$），因为在因果掩码下 $i \geq j$ 总成立。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 斜率分配公式</h4>
+<p>对于有 $H$ 个注意力头的模型，第 $h$ 个头的衰减斜率：</p>
+<p>$$m_h = 2^{-\frac{8h}{H}}, \quad h = 1, 2, \dots, H$$</p>
+<p>如果 $H$ 不是 2 的幂，则取两组等比级数合并，控制斜率范围在 $[2^{-8}, 2^{-1}]$ 之间。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 完整注意力计算</h4>
+<p>$$\text{Attention}_h(Q, K, V) = \text{softmax}\left(\frac{Q K^T}{\sqrt{d_k}} + \text{ALiBi}_h\right) V$$</p>
+<p>其中 ALiBi 偏置矩阵：</p>
+<p>$$\text{ALiBi}_h[i, j] = -m_h \cdot (i - j)$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 外推能力的数学直觉</h4>
+<p>在标准位置编码中，位置 $i$ 的编码向量是固定的 $p_i$。当 $i$ 超出训练范围时，$p_i$ 是从未见过的值，模型无法泛化。</p>
+<p>而 ALiBi 不引入任何可学习的位置参数。对于任意长度的新序列，偏置 $-m_h \cdot (i-j)$ 只依赖于相对距离，这个计算在任何长度下都有定义且行为一致：距离越远，惩罚越大。这就是外推能力的数学根源。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 ALiBi 偏置矩阵手算</h4>
+<p>设 $H = 4$ 个头，序列长度 $L = 4$：</p>
+<p>斜率：$m_1 = 2^{-2} = 0.25$, $m_2 = 2^{-4} = 0.0625$, $m_3 = 2^{-6} \approx 0.016$, $m_4 = 2^{-8} \approx 0.004$</p>
+<p>对于第 1 个头（$m = 0.25$），ALiBi 偏置矩阵（$-m \cdot (i-j)$）：</p>
+<table><thead><tr><th>i\j</th><th>0</th><th>1</th><th>2</th><th>3</th></tr></thead><tbody><tr><td>0</td><td>0</td><td>-</td><td>-</td><td>-</td></tr><tr><td>1</td><td>-0.25</td><td>0</td><td>-</td><td>-</td></tr><tr><td>2</td><td>-0.50</td><td>-0.25</td><td>0</td><td>-</td></tr><tr><td>3</td><td>-0.75</td><td>-0.50</td><td>-0.25</td><td>0</td></tr></tbody></table>（因果掩码下，$i < j$ 的位置为 $-\infty$）
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 外推效果对比</h4>
+<p>模型在序列长度 1024 上训练：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>绝对位置编码</strong>：推理时输入长度 2048，位置 1025-2048 的编码向量从未见过，模型输出质量急剧下降。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>ALiBi</strong>：推理时输入长度 2048，偏置 $-m \cdot (i-j)$ 对所有 $i, j$ 都有定义，模型性能几乎不降。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 不同头的感受野</h4>
+<p>以 $H = 16$ 为例：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">头 1（$m \approx 0.707$）：距离 10 的 Token 分数被减 $7.07$，几乎只看相邻几个词。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">头 16（$m \approx 0.004$）：距离 10 的 Token 分数仅被减 $0.04$，几乎不受距离影响，关注全局信息。</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+
+def get_alibi_bias(seq_len, num_heads):
+    &quot;&quot;&quot;计算 ALiBi 偏置矩阵&quot;&quot;&quot;
+    # 1. 计算每个头的斜率
+    slopes = torch.tensor(
+        [2**(-8.0 * h / num_heads) for h in range(1, num_heads + 1)]
+    )  # [num_heads]
+    
+    # 2. 构造相对距离矩阵
+    context_position = torch.arange(seq_len).unsqueeze(1)  # [seq_len, 1]
+    memory_position = torch.arange(seq_len).unsqueeze(0)   # [1, seq_len]
+    relative_position = context_position - memory_position  # [seq_len, seq_len]
+    
+    # 3. 乘以负斜率得到偏置
+    # [num_heads, seq_len, seq_len]
+    alibi = -slopes.unsqueeze(1).unsqueeze(2) * relative_position.unsqueeze(0)
+    
+    # 4. 应用因果掩码（上三角设为 -inf）
+    causal_mask = torch.triu(
+        torch.ones(seq_len, seq_len), diagonal=1
+    ).bool()
+    alibi = alibi.masked_fill(causal_mask, float(&#x27;-inf&#x27;))
+    
+    return alibi
+
+# 在注意力计算中使用
+def alibi_attention(Q, K, V, alibi_bias):
+    &quot;&quot;&quot;带 ALiBi 偏置的注意力计算&quot;&quot;&quot;
+    scores = torch.matmul(Q, K.transpose(-2, -1)) / (Q.size(-1) ** 0.5)
+    scores = scores + alibi_bias  # 加上 ALiBi 偏置
+    attn_weights = torch.softmax(scores, dim=-1)
+    return torch.matmul(attn_weights, V)</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>ALiBi 没有任何可学习参数</strong>：它不引入位置 Embedding，只在注意力分数的计算阶段直接干预，通过纯数学公式确定。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>偏置矩阵的构造</strong>：<code>relative_position</code> 矩阵是 $i - j$（不是 $|i-j|$），在因果掩码下 $i \geq j$ 总成立，所以偏置值 $\leq 0$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>与 RoPE 的区别</strong>：RoPE 通过旋转矩阵作用于 Q 和 K，改变它们的内积；ALiBi 直接在注意力分数上加偏置，不改变 Q 和 K 本身。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>外推时的行为</strong>：ALiBi 的偏置对任意序列长度都有定义，这是它外推能力的根源。而绝对位置编码在超出训练长度时遇到"未见过的位置"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>多语言训练</strong>：BLOOM 的词表大小为 250K，远大于英文模型的 32K-50K，这是为了覆盖 46 种语言的字符和子词。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>ALiBi Linear Penalty Visualizer</h3>
+            <p class="description">ALiBi 会随 Token 间距离增加而施加线性衰减惩罚。调节头斜率 $m$，观察注意力矩阵的偏置渐变效果。</p>
+
+            <div class="control-group">
+                <label for="alibi-slope">当前 Head 斜率 m: <span id="alibi-slope-val">0.25</span></label>
+                <input type="range" id="alibi-slope" min="0.05" max="1.0" step="0.05" value="0.25">
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:15px; margin-top:20px;">
+                <div>
+                    <h5 style="color:var(--accent); margin-bottom:10px;">ALiBi 偏置权重矩阵 (5 x 5)</h5>
+                    <div id="alibi-matrix-grid" class="matrix-grid" style="grid-template-columns: repeat(5, 1fr);"></div>
+                </div>
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <div class="card math-block" style="background: rgba(255,255,255,0.015);">
+                        <h5>惩罚量分析:</h5>
+                        <p id="alibi-log" style="font-size:0.85rem; line-height:1.5; color:var(--text-secondary);"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function renderAlibi() {
+                const m = parseFloat(document.getElementById('alibi-slope').value);
+                document.getElementById('alibi-slope-val').textContent = m.toFixed(2);
+
+                const grid = document.getElementById('alibi-matrix-grid');
+                grid.innerHTML = '';
+
+                for(let r=0; r<5; r++) {
+                    for(let c=0; c<5; c++) {
+                        const dist = Math.abs(r - c);
+                        const penalty = -m * dist;
+                        const cell = document.createElement('div');
+                        cell.className = 'matrix-cell';
+                        cell.innerHTML = `<strong>${penalty.toFixed(2)}</strong><br><span style="font-size:0.65rem; color:var(--text-muted);">d=${dist}</span>`;
+                        
+                        // color mapping
+                        const intensity = Math.min(1.0, dist * m / 4.0);
+                        cell.style.backgroundColor = `rgba(239, 68, 68, ${intensity * 0.4})`;
+                        grid.appendChild(cell);
+                    }
+                }
+
+                document.getElementById('alibi-log').innerHTML = `
+                    当相对距离为 <strong>1</strong> 时，衰减为：<code>-${(m*1).toFixed(2)}</code><br><br>
+                    当相对距离为 <strong>4</strong>（跨度最大）时，衰减为：<code>-${(m*4).toFixed(2)}</code><br><br>
+                    <strong>结论：</strong>斜率 $m$ 越大的头，其注意力越局限在近距离邻近 Token；斜率极小的头则能捕获长距离关系。
+                `;
+            }
+
+            document.getElementById('alibi-slope').addEventListener('input', renderAlibi);
+            renderAlibi();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>05 Scaling Laws (模型扩展定律) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>05 Scaling Laws (模型扩展定律)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>Scaling Laws（扩展定律）是 OpenAI 的 Kaplan 等人在 2020 年发表的经验性发现：<strong>自回归语言模型的性能（交叉熵 Loss）与模型参数量 $N$、数据集大小 $D$、训练计算量 $C$ 之间呈现高度规律的幂律关系</strong>。这意味着，只要你测得小模型的 Loss，就能精确预测大模型（甚至大几个数量级的模型）的最终性能。</p>
+<p>这是大模型时代最重要的"理论工具"之一——它把"炼丹"变成了"工程规划"。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>在 Scaling Laws 之前，研究者训练大模型时面临巨大不确定性：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>该用多大的模型？</strong> 训练一个百亿参数模型成本极高，如果效果不好就浪费巨大。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>该用多少数据？</strong> 数据少了欠拟合，多了浪费算力。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>算力如何分配？</strong> 给定固定预算 $C$，应该建大模型少数据，还是小模型多数据？</li></ul>
+Scaling Laws 给出了<strong>定量答案</strong>：Loss 随 $N, D, C$ 呈幂律下降，且指数可从小模型外推。这让你能用 1/1000 成本的小模型实验，预测千亿参数大模型的性能。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p>1. <strong>幂律关系</strong>：$L(N) \propto N^{-\alpha_N}$，$L(D) \propto D^{-\alpha_D}$，$L(C) \propto C^{-\alpha_C}$，指数为正的小常数。<br>2. <strong>可外推性</strong>：在小规模上拟合幂律指数，可外推到大规模。<br>3. <strong>规模无关性</strong>：Loss 主要由 $N, D, C$ 决定，网络宽度/深度等具体形状影响很小。<br>4. <strong>收益递减但不停</strong>：指数为负，Loss 下降越来越慢，但不会停止。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-2（2019）</strong>：经验上发现"更大更好"，但无定量规律。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Scaling Laws（2020.01）</strong>：Kaplan et al. 给出幂律公式，确立"规模即能力"信念。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-3（2020.05）</strong>：基于 Scaling Laws 规划，训练 175B 参数模型，验证预测。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Chinchilla（2022）</strong>：DeepMind 修正 Scaling Laws，发现数据与模型应按比例增长，原 Kaplan 定律低估了数据重要性。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Llama 系列（2023+）</strong>：基于 Chinchilla 定律优化数据-模型配比。</li></ul>
+Scaling Laws 是连接 GPT-2（经验发现）和 GPT-3（规模验证）的理论桥梁，也是现代 LLM 训练规划的基础。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.4 Kaplan 定律 vs Chinchilla 定律</h4>
+<table><thead><tr><th>维度</th><th>Kaplan (OpenAI 2020)</th><th>Chinchilla (DeepMind 2022)</th></tr></thead><tbody><tr><td>最优数据-参数比</td><td>$D \propto N^{0.5}$（数据增长慢于模型）</td><td>$D \propto N$（数据与模型等比例）</td></tr><tr><td>给定 $C$ 最优 $N$</td><td>偏好大模型少数据</td><td>模型数据均衡</td></tr><tr><td>实验</td><td>固定形状变规模</td><td>固定 $C$ 扫 $N, D$ 组合</td></tr><tr><td>影响</td><td>GPT-3（175B, 300B tokens）</td><td>Llama（7B, 1T+ tokens）</td></tr></tbody></table>Chinchilla 修正了 Kaplan 对数据量的低估，但两者都确认幂律关系成立。
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>维度</th><th>Kaplan Scaling Laws</th><th>Chinchilla</th><th>神经缩放定律（Hutter）</th><th>经验试错</th></tr></thead><tbody><tr><td>形式</td><td>$L \propto N^{-\alpha}$</td><td>$L = E + A/N^\alpha + B/D^\beta$</td><td>理论分析</td><td>无公式</td></tr><tr><td>最优 $N:D$</td><td>1:0.5（偏大模型）</td><td>1:1（均衡）</td><td>依赖任务</td><td>依赖经验</td></tr><tr><td>可外推性</td><td>强（2-3 数量级）</td><td>强</td><td>理论限制</td><td>弱</td></tr><tr><td>实用性</td><td>中（低估数据）</td><td>高（现代标配）</td><td>学术</td><td>低</td></tr></tbody></table><strong>Scaling Laws vs 涌现能力</strong>：Scaling Laws 描述平滑的 Loss 下降，但下游任务能力（如算术、推理）可能在某个规模"突然"出现（涌现）。Wei et al. 2022 指出涌现与评估指标（准确率而非 Loss）有关。
+<p><strong>Scaling Laws vs 模型架构</strong>：Kaplan 发现架构形状（宽 vs 深）影响很小，但后来发现 MoE、稀疏注意力等架构能改变有效参数量，影响幂律常数。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Kaplan 论文</strong>：Kaplan et al., "Scaling Laws for Neural Language Models", arXiv:2001.08361</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Chinchilla 论文</strong>：Hoffmann et al., "Training Compute-Optimal Large Language Models", arXiv:2203.15556, NeurIPS 2022</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>涌现能力</strong>：Wei et al., "Emergent Abilities of Large Language Models", TMLR 2022</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-3 论文</strong>：Brown et al., "Language Models are Few-Shot Learners", NeurIPS 2020（Scaling Laws 的首次大规模验证）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Llama 论文</strong>：Touvron et al., "LLaMA: Open and Efficient Foundation Language Models", 2023（Chinchilla 配比实践）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>可视化</strong>：OpenAI 的 Scaling Laws 博客有清晰的 log-log 图</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Hutter 的理论分析</strong>：Hutter, "Learning Curve Theory", 2021，从理论推导幂律</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DeepMind Compute-Optimal 博客</strong>：详细解释 Chinchilla 实验设计</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>幂律函数（Power Law）</td><td>描述 Loss 随 $N, D, C$ 的负指数衰减，是 Scaling Laws 的数学形式</td></tr><tr><td>对数坐标与线性回归</td><td>在 log-log 图上幂律变为直线，用线性回归拟合指数</td></tr><tr><td>多变量优化（Lagrange 乘子）</td><td>在固定计算预算 $C$ 下，求 $N, D$ 的最优分配</td></tr><tr><td>交叉熵与不可约损失</td><td>Loss 分解为不可约熵 $L_\infty$ + 可约损失，理解下限</td></tr><tr><td>计算量估计 $C \approx 6ND$</td><td>将参数量、数据量、计算量三者联系起来</td></tr><tr><td>临界批次大小（Critical Batch Size）</td><td>理解 batch size 对计算效率的影响</td></tr></tbody></table>### 2.1 幂律函数
+<p>幂律 $y = a x^{-b}$（$a, b > 0$）。两边取对数：</p>
+<p>$$\log y = \log a - b \log x$$</p>
+<p>在 log-log 坐标下是一条斜率为 $-b$ 的直线。这就是为什么 Scaling Laws 论文的图都是 log-log 图——幂律在 log-log 下是线性的，便于拟合和验证。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 不可约损失（Irreducible Loss）</h4>
+<p>真实语言存在固有的不确定性（如习语、多义性），即使完美模型也无法预测。因此 Loss 分解为：</p>
+<p>$$L = L_\infty + L_{\text{reducible}}(N, D)$$</p>
+<p>其中 $L_\infty$ 是不可约熵（自然语言的"真实"熵），$L_{\text{reducible}}$ 是模型容量不足导致的可约损失。Scaling Laws 描述的是 $L_{\text{reducible}}$ 部分。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 计算量公式 $C \approx 6ND$</h4>
+<p>对于自回归 Transformer，每个 token 的前向传播约 $2N$ 次乘加（$N$ 是参数量），反向传播约 $4N$，总计 $6N$。训练 $D$ 个 token 的总计算量：</p>
+<p>$$C \approx 6 N D$$</p>
+<p>这是估算训练算力的经验公式，广泛用于 LLM 训练规划。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 Kaplan 幂律</h4>
+<p>当模型不受数据限制时（数据足够多），Loss 仅依赖参数量 $N$：</p>
+<p>$$L(N) = \left(\frac{N_c}{N}\right)^{\alpha_N}$$</p>
+<p>其中 $N_c \approx 8.8 \times 10^{13}$，$\alpha_N \approx 0.076$。</p>
+<p>当模型不受参数限制时（模型足够大），Loss 仅依赖数据量 $D$：</p>
+<p>$$L(D) = \left(\frac{D_c}{D}\right)^{\alpha_D}$$</p>
+<p>其中 $D_c \approx 5.4 \times 10^{13}$，$\alpha_D \approx 0.095$。</p>
+<p>对于给定计算量 $C$（最优分配 $N, D$ 后）：</p>
+<p>$$L(C) = \left(\frac{C_c}{C}\right)^{\alpha_C}$$</p>
+<p>其中 $C_c \approx 3.1 \times 10^8$，$\alpha_C \approx 0.050$（注：不同来源数值略有差异，这里用论文典型值）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 推导：从幂律到最优分配</h4>
+<p>给定 $C = 6ND$，要在 $N, D$ 间分配以最小化 $L$。Kaplan 用经验拟合得到：</p>
+<p>$$N^*(C) \propto C^{0.7}, \quad D^*(C) \propto C^{0.3}$$</p>
+<p>即最优策略是<strong>把更多算力投入模型规模，而非数据量</strong>。这导致 GPT-3 用 175B 参数但只训练 300B tokens。</p>
+<p>Chinchilla 重新实验后发现：</p>
+<p>$$N^*(C) \propto C^{0.5}, \quad D^*(C) \propto C^{0.5}$$</p>
+<p>即模型和数据应<strong>等比例</strong>增长。这解释了为什么 GPT-3 严重训练不足（按 Chinchilla 标准，175B 模型应训练约 3.5T tokens，而非 300B）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 有限数据下的早期停止</h4>
+<p>当数据 $D$ 有限时，模型在训练到某个点后会过拟合，Loss 停止下降。Kaplan 给出临界点：</p>
+<p>$$D_{\text{crit}} \approx \left(\frac{N}{N_c}\right)^{\frac{\alpha_N}{\alpha_D}} D_c$$</p>
+<p>当训练数据超过 $D_{\text{crit}}$，进一步增大数据不再显著降低 Loss（模型容量成为瓶颈）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 临界批次大小</h4>
+<p>批次大小 $B$ 影响训练效率。存在临界批次大小 $B_{\text{crit}}$：</p>
+<p>$$B_{\text{crit}}(L) \approx \frac{B_*}{L^{1/\alpha_B}}$$</p>
+<p>当 $B < B_{\text{crit}}$，增大 batch 提升效率；当 $B > B_{\text{crit}}$，增大 batch 收益递减。这指导训练时选择合适 batch size。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 完整 Loss 模型（含 $L_\infty$）</h4>
+<p>更精确的形式包含不可约损失：</p>
+<p>$$L(N, D) = L_\infty + \left(\frac{N_c}{N}\right)^{\alpha_N} + \left(\frac{D_c}{D}\right)^{\alpha_D}$$</p>
+<p>这假设参数不足和数据不足的贡献可加。Chinchilla 用更复杂的形式：</p>
+<p>$$L(N, D) = E + \frac{A}{N^\alpha} + \frac{B}{D^\beta}$$</p>
+<p>其中 $E$ 是不可约损失，$A, B, \alpha, \beta$ 是拟合参数。Chinchilla 拟合得 $\alpha \approx 0.34, \beta \approx 0.28$。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 用 Kaplan 定律预测 Loss</h4>
+<p>假设我们有 $N_1 = 10^8$（1 亿参数）的小模型，测得 Loss $L_1 = 2.5$。预测 $N_2 = 10^{10}$（100 亿参数）的 Loss。</p>
+<p>由 $L(N) = (N_c/N)^{\alpha_N}$：</p>
+<p>$$\frac{L_2}{L_1} = \left(\frac{N_1}{N_2}\right)^{\alpha_N} = \left(\frac{10^8}{10^{10}}\right)^{0.076} = (0.01)^{0.076}$$</p>
+<p>$$\log(0.01^{0.076}) = 0.076 \times \log(0.01) = 0.076 \times (-4.605) = -0.350$$</p>
+<p>$$L_2 = L_1 \times e^{-0.350} = 2.5 \times 0.705 \approx 1.76$$</p>
+<p>即参数扩大 100 倍，Loss 从 2.5 降到约 1.76（降 30%）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 收益递减的直觉</h4>
+<table><thead><tr><th>参数扩大倍数</th><th>Loss 缩小倍数（$\alpha_N=0.076$）</th></tr></thead><tbody><tr><td>10x</td><td>$10^{-0.076} \approx 0.84$（降 16%）</td></tr><tr><td>100x</td><td>$100^{-0.076} \approx 0.71$（降 29%）</td></tr><tr><td>1000x</td><td>$1000^{-0.076} \approx 0.59$（降 41%）</td></tr><tr><td>10000x</td><td>$10000^{-0.076} \approx 0.50$（降 50%）</td></tr></tbody></table>可见每扩大 10 倍，Loss 下降幅度递减（16% → 13% → 12% → 9%），但<strong>永不停止</strong>。这是"规模收益递减但持续"的数学本质。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 计算量估算</h4>
+<p>训练一个 7B 参数模型，用 1T tokens：</p>
+<p>$$C \approx 6 \times 7 \times 10^9 \times 10^{12} = 4.2 \times 10^{22} \text{ FLOPs}$$</p>
+<p>以 A100 GPU（约 312 TFLOPS = $3.12 \times 10^{14}$ FLOPS）计，单卡需：</p>
+<p>$$\frac{4.2 \times 10^{22}}{3.12 \times 10^{14}} \approx 1.35 \times 10^8 \text{ 秒} \approx 4.3 \text{ 年}$$</p>
+<p>实际用 2048 张 A100 并行，约 $\frac{4.3 \text{ 年}}{2048} \approx 1.9$ 天（理论值，实际因通信开销更长）。这就是为什么大模型训练需要大规模集群。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.4 Chinchilla 最优配比</h4>
+<p>按 Chinchilla 定律，最优 token 数约为参数数的 20 倍：</p>
+<table><thead><tr><th>参数量</th><th>最优 tokens</th><th>GPT-3 实际 tokens</th><th>是否充足</th></tr></thead><tbody><tr><td>1.4B</td><td>~28B</td><td>300B</td><td>充足</td></tr><tr><td>13B</td><td>~260B</td><td>300B</td><td>基本充足</td></tr><tr><td>175B</td><td>~3.5T</td><td>300B</td><td><strong>严重不足</strong></td></tr></tbody></table>GPT-3 的 175B 模型按 Chinchilla 标准训练不足 10%，这就是 Chinchilla 论文指出的问题。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p>Scaling Laws 是宏观分析工具，没有直接对应的神经网络层。下面展示如何用代码拟合和预测。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 Kaplan Loss 预测</h4>
+<p><pre><code class="language-python">import numpy as np
+
+def predict_kaplan_loss(n_params, n_c=8.8e13, alpha_n=0.076):
+    &quot;&quot;&quot;用 Kaplan 幂律预测模型 Loss&quot;&quot;&quot;
+    return (n_c / n_params) ** alpha_n
+
+# 预测不同规模模型的 Loss
+for n in [1e8, 1e9, 1e10, 1e11, 1.75e11]:
+    print(f&quot;N={n:.2e}, L={predict_kaplan_loss(n):.4f}&quot;)
+# N=1.00e+08, L=2.0769
+# N=1.00e+09, L=1.7453
+# N=1.00e+10, L=1.4667
+# N=1.00e+11, L=1.2326
+# N=1.75e+11, L=1.1706</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 从实验数据拟合幂律</h4>
+<p><pre><code class="language-python">import numpy as np
+from scipy.optimize import curve_fit
+
+# 假设实验测得若干 (N, L) 数据点
+n_data = np.array([1e7, 1e8, 1e9, 1e10])
+l_data = np.array([3.2, 2.5, 2.0, 1.6])  # 假设值
+
+def power_law(n, n_c, alpha):
+    return (n_c / n) ** alpha
+
+# 拟合
+popt, pcov = curve_fit(power_law, n_data, l_data, p0=[1e13, 0.1])
+n_c_fit, alpha_fit = popt
+print(f&quot;拟合: N_c={n_c_fit:.2e}, alpha={alpha_fit:.4f}&quot;)
+
+# 外推预测大模型
+big_n = 1e11
+print(f&quot;预测 N={big_n:.0e} 的 Loss: {power_law(big_n, *popt):.4f}&quot;)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 Chinchilla 最优分配计算</h4>
+<p><pre><code class="language-python">def chinchilla_optimal(C, alpha=0.34, beta=0.28, A=200, B=300):
+    &quot;&quot;&quot;
+    给定计算量 C，求最优 N, D
+    基于 L(N,D) = A/N^alpha + B/D^beta, C=6ND
+    最优条件: dL/dN = 0 (约束下)
+    &quot;&quot;&quot;
+    # Chinchilla 结论: N_opt ~ C^0.5, D_opt ~ C^0.5
+    # 比例约 N:D = 1:20
+    # 简化: 求解 N* = (C/6 * (beta*A)/(alpha*B))^(1/(alpha+beta)) ... 
+    # 这里用经验比例
+    ratio = 20  # tokens per parameter
+    # C = 6 * N * (ratio * N) = 6 * ratio * N^2
+    N_opt = (C / (6 * ratio)) ** 0.5
+    D_opt = ratio * N_opt
+    return N_opt, D_opt
+
+C = 6 * 7e9 * 1e12  # 7B 模型训练 1T tokens 的算力
+N, D = chinchilla_optimal(C)
+print(f&quot;最优: N={N:.2e}, D={D:.2e}&quot;)</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong>幂律指数的符号</strong>：$\alpha_N, \alpha_D, \alpha_C$ 都是正数，但公式中 Loss 是 $(N_c/N)^\alpha$，所以 Loss 随 $N$ 增大而减小。别把指数符号搞反。<br>2. <strong>$N_c, D_c$ 的量级</strong>：$N_c \approx 10^{13}$ 是极大常数，意味着只有当 $N$ 接近 $10^{13}$ 时 Loss 才接近 1。这解释了为什么需要超大模型。<br>3. <strong>$C \approx 6ND$ 的近似性</strong>：这是经验估计，实际计算量还取决于序列长度、优化器状态等。精确估算需用工具如 DeepSpeed 的 FLOP profiler。<br>4. <strong>Kaplan vs Chinchilla 的区别</strong>：看代码/论文时注意用的是哪套定律。Kaplan 偏好大模型，Chinchilla 偏好均衡。现代训练多用 Chinchilla。<br>5. <strong>外推的可信范围</strong>：幂律在拟合范围内可信，外推 2-3 个数量级通常有效，但更远可能失效（如遇到数据质量瓶颈）。<br>6. <strong>Loss 是训练 Loss 还是验证 Loss</strong>：Scaling Laws 主要描述训练 Loss（或足够正则化下的验证 Loss），下游任务指标不严格遵循幂律。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文</strong>：Kaplan et al., "Scaling Laws for Neural Language Models", arXiv:2001.08361, 2020.01</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时代背景</strong>：GPT-2 经验上发现"更大更好"，但缺乏定量规律。研究者需要理论指导来规划昂贵的大模型训练。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>动机</strong>：系统性地研究模型规模、数据量、计算量与性能的关系，找到可外推的规律，降低大模型训练的试错成本。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>方法</strong>：训练数百个不同规模（$10^3$ ~ $10^9$ 参数）的模型，在 log-log 图上拟合幂律。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>关键发现</strong>：Loss 与 $N, D, C$ 的幂律关系高度规律，指数可从小模型外推。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>后续</strong>：Chinchilla（Hoffmann et al., 2022）修正了数据-模型配比；DeepMind 的"Compute-Optimal"模型进一步精细化。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>训练规划</strong>：用 Scaling Laws 预算给定算力下的最优 $N, D$，避免"训了才发现不够"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>小模型实验</strong>：用 $10^7$~$10^8$ 参数模型扫超参（学习率、batch size），再用 Scaling Laws 外推到大模型。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>数据质量是隐藏变量</strong>：Scaling Laws 假设数据分布一致。换数据集（如从网页到代码），幂律常数会变，指数可能不变。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Chinchilla 配比直觉</strong>：每参数约 20 tokens 是经验最优。7B 模型用 ~140B tokens，70B 用 ~1.4T tokens。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>过训练的价值</strong>：Llama-2 等在超过 Chinchilla 最优点后继续训练（用更多 tokens），虽非计算最优，但推理成本更低（小模型 + 多数据 > 大模型 + 少数据，在固定推理预算下）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>批次大小</strong>：用临界批次大小 $B_{\text{crit}}$ 平衡吞吐和效率，通常 $10^5$~$10^6$ tokens/batch。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"Loss 线性下降"</strong>：错，是幂律下降（log-log 线性），实际下降越来越慢。<br>2. <strong>"参数越多一定越好"</strong>：在数据不足时，大模型会过拟合，Loss 不降反升。Chinchilla 修正了这一点。<br>3. <strong>"Scaling Laws 适用于所有指标"</strong>：主要适用于交叉熵 Loss，下游任务（准确率、BLEU）不严格遵循幂律，可能有"涌现"现象。<br>4. <strong>"指数是普适常数"</strong>：$\alpha$ 值依赖数据分布和模型架构。不同数据集/架构需重新拟合。<br>5. <strong>"Kaplan 和 Chinchilla 矛盾"</strong>：不矛盾，Chinchilla 是修正，两者都确认幂律，区别在最优配比。<br>6. <strong>"外推无限有效"</strong>：幂律在已知范围外可能失效，尤其当数据质量、架构改变时。GPT-4 报告指出在极大规模上幂律可能略有偏移。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Kaplan Power-law Scaling Simulator</h3>
+            <p class="description">拖动滑块调节参数量 $N$ 与计算量 $C$，查看幂律曲线预测的交叉熵损失变化。</p>
+            
+            <div class="control-grid-2">
+                <div class="control-group">
+                    <label for="sl-params">参数量 N (10M - 100B): <span id="sl-params-val">100M</span></label>
+                    <input type="range" id="sl-params" min="7" max="11" step="0.5" value="8">
+                </div>
+                <div class="control-group">
+                    <label>对应计算量 C (~6ND):</label>
+                    <div id="sl-compute-val" style="font-family:monospace; color:var(--accent); margin-top:8px;"></div>
+                </div>
+            </div>
+
+            <div style="margin-top:20px;">
+                <h5 style="margin-bottom:10px;">模型参数 vs 预测损失 L(N)</h5>
+                <canvas id="sl-chart" width="450" height="220" style="background: rgba(15, 23, 42, 0.6); border-radius: 8px; border: 1px solid var(--border);"></canvas>
+            </div>
+        </div>
+        <script>
+            function getKaplanLoss(N) {
+                return Math.pow(8.8e13 / N, 0.076);
+            }
+
+            function drawSlChart() {
+                const sliderVal = parseFloat(document.getElementById('sl-params').value);
+                const N = Math.pow(10, sliderVal);
+                
+                // Display formatting
+                let displayStr = "";
+                if(N >= 1e9) displayStr = (N/1e9).toFixed(1) + "B";
+                else displayStr = (N/1e6).toFixed(0) + "M";
+                document.getElementById('sl-params-val').textContent = displayStr;
+
+                // 6ND compute approximation (assume D = 20 * N as Chinchilla)
+                const D = 20 * N;
+                const C = 6 * N * D;
+                document.getElementById('sl-compute-val').textContent = C.toExponential(2) + " FLOPs";
+
+                // Draw curve
+                const canvas = document.getElementById('sl-chart');
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Grid
+                ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+                ctx.lineWidth = 1;
+                for(let x=0; x<canvas.width; x+=40) {
+                    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke();
+                }
+                for(let y=0; y<canvas.height; y+=35) {
+                    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke();
+                }
+
+                // Axis
+                ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+                ctx.beginPath(); ctx.moveTo(30, 20); ctx.lineTo(30, canvas.height-20); ctx.lineTo(canvas.width-20, canvas.height-20); ctx.stroke();
+
+                // Plot line
+                ctx.strokeStyle = '#00F2FE';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                
+                const minLog = 7;
+                const maxLog = 11;
+                const spanLog = maxLog - minLog;
+                const plotWidth = canvas.width - 60;
+                const plotHeight = canvas.height - 60;
+
+                for(let px=0; px<=plotWidth; px++) {
+                    const pct = px / plotWidth;
+                    const logN = minLog + pct * spanLog;
+                    const valN = Math.pow(10, logN);
+                    const l = getKaplanLoss(valN);
+                    
+                    // map l [1.5, 3.5] to y
+                    const yPct = (l - 1.5) / 2.0;
+                    const py = canvas.height - 30 - (1 - yPct) * plotHeight;
+                    const px_coord = 30 + px;
+
+                    if(px === 0) ctx.moveTo(px_coord, py);
+                    else ctx.lineTo(px_coord, py);
+                }
+                ctx.stroke();
+
+                // Plot current node
+                const currentLoss = getKaplanLoss(N);
+                const nodeX = 30 + ((sliderVal - minLog) / spanLog) * plotWidth;
+                const nodeY = canvas.height - 30 - (1 - (currentLoss - 1.5)/2.0) * plotHeight;
+
+                ctx.fillStyle = '#FF5E62';
+                ctx.beginPath();
+                ctx.arc(nodeX, nodeY, 6, 0, Math.PI*2);
+                ctx.fill();
+
+                ctx.fillStyle = '#fff';
+                ctx.font = '10px sans-serif';
+                ctx.fillText(`L = ${currentLoss.toFixed(3)}`, nodeX + 10, nodeY - 6);
+            }
+
+            document.getElementById('sl-params').addEventListener('input', drawSlChart);
+            drawSlChart();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

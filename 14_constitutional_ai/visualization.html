@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>14 Constitutional AI (RLAIF) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>14 Constitutional AI (RLAIF)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>Constitutional AI（宪法 AI，简称 CAI）是 Anthropic 于 2022 年提出的方法，论文标题为 "Constitutional AI: Harmlessness from AI Feedback"。它的核心目标是：<strong>减少甚至完全消除 RLHF 对人类反馈标注的依赖，改用 AI 自身的反馈来完成对齐训练</strong>。这一范式被称为 <strong>RLAIF（Reinforcement Learning from AI Feedback）</strong>。</p>
+<p><strong>核心问题</strong>：InstructGPT 的 RLHF 流程虽然有效，但存在两个痛点：<br>1. <strong>人类标注成本极高</strong>：训练奖励模型需要大量人类排序数据（数万到数十万条），且需要专业标注员判断"安全性""有帮助程度"等复杂维度，成本可达数百万美元。<br>2. <strong>人类标注存在偏差</strong>：不同标注员对"什么是有帮助"的标准不一致；人类标注员可能对某些群体的偏见；标注速度慢、难以规模化。</p>
+<p>Anthropic 的洞察是：<strong>既然大语言模型已经具备了相当的理解能力和常识判断力，为什么不让模型自己来充当"标注员"呢？</strong> 只要给模型一套明确的原则（即"宪法"），模型就能据此评判哪个回答更好，从而自动生成偏好数据。</p>
+<p><strong>宪法 AI 的两阶段流程</strong>：</p>
+<p>1. <strong>Supervised Learning 阶段（Constitutional SL / RLAIF-CAI）</strong>：<br>   - 给模型一个有害 prompt，让初始模型生成一个可能有害的回答。<br>   - 给模型附上"宪法"原则，让模型对自己的回答做<strong>自我批判（Critique）</strong>："这个回答哪里违反了宪法？"<br>   - 让模型根据批判做<strong>自我修正（Revision）</strong>：生成一个修改后的、更安全的回答。<br>   - 用 (原始 prompt, 修正后回答) 作为监督数据微调模型。</p>
+<p>2. <strong>Reinforcement Learning 阶段（RLAIF）</strong>：<br>   - 给模型两个回答，附上宪法原则，让模型判断哪个更符合宪法（AI 偏好评估）。<br>   - 将 AI 判断转化为偏好数据，训练奖励模型。<br>   - 用 PPO 等 RL 算法优化策略模型（与 RLHF 相同，只是 RM 的训练数据来源不同）。</p>
+<p>在 Transformer 发展史中，Constitutional AI 的地位是：<strong>它开创了"AI 自我对齐"的范式</strong>，证明了不需要海量人类标注也能训练出安全、有帮助的模型。此后 RLAIF、RLAIF-V、Self-Rewarding LMs 等工作都受此启发。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>反馈来源</th><th>需要RM</th><th>需要RL</th><th>成本</th><th>安全性控制</th><th>代表</th></tr></thead><tbody><tr><td>SFT</td><td>人类编写答案</td><td>否</td><td>否</td><td>高</td><td>弱</td><td>Alpaca</td></tr><tr><td>RLHF</td><td>人类排序</td><td>是</td><td>是</td><td>很高</td><td>中</td><td>InstructGPT</td></tr><tr><td>CAI (SL only)</td><td>AI 自我批判</td><td>否</td><td>否</td><td>低</td><td>中</td><td>Claude (早期)</td></tr><tr><td>CAI (SL+RL)</td><td>AI 偏好</td><td>是</td><td>是</td><td>低</td><td>强</td><td>Claude</td></tr><tr><td>DPO</td><td>人类排序</td><td>否</td><td>否</td><td>中</td><td>中</td><td>Zephyr</td></tr><tr><td>Self-Rewarding</td><td>模型自评</td><td>是(模型)</td><td>是</td><td>极低</td><td>中</td><td>Self-Rewarding LM</td></tr></tbody></table><strong>CAI vs RLHF 的核心区别</strong>：
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">数据来源：CAI 用 AI 反馈替代人类反馈。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">可控性：CAI 通过修改宪法文本来调整模型行为，比修改标注指南更直接。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">可扩展性：CAI 随模型能力提升而提升，RLHF 受限于人类标注员能力。</li></ul>
+<strong>CAI vs Self-Rewarding</strong>：Self-Rewarding LMs（Meta, 2024）让模型同时充当策略和奖励模型（同一个模型），而 CAI 中评估模型和策略模型可以是不同模型。Self-Rewarding 更激进但也更难训练稳定。
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>CAI 论文</strong>：Bai et al., "Constitutional AI: Harmlessness from AI Feedback", Anthropic, 2022.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>RLAIF 概念</strong>：Lee et al., "RLAIF: Scaling Reinforcement Learning from Human Feedback with AI Feedback", Google, 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Self-Rewarding</strong>：Yuan et al., "Self-Rewarding Language Models", Meta, 2024.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Anthropic 宪法原则公开版</strong>：Anthropic 博客 "Claude's Constitution" 公布了部分原则。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>InstructGPT 对比</strong>：Ouyang et al., 2022（见第 13 章）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DPO</strong>：Rafailov et al., 2023（CAI 的 RL 阶段也可用 DPO 替代 PPO）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Constitutional HHH</strong>：Anthropic 的 HHH（Helpful, Harmless, Honest）评估框架。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>Bradley-Terry 偏好模型</td><td>将 AI 的"二选一"判断转化为偏好概率，训练奖励模型</td></tr><tr><td>Sigmoid 函数 $\sigma(z) = \frac{1}{1+e^{-z}}$</td><td>偏好概率建模的核心链接函数</td></tr><tr><td>交叉熵 / 负对数似然</td><td>奖励模型的 pairwise 损失函数</td></tr><tr><td>KL 散度</td><td>RL 阶段防止策略偏离参考模型（与 RLHF 相同）</td></tr><tr><td>PPO 裁剪目标</td><td>RL 阶段的策略优化算法（与 InstructGPT 相同）</td></tr><tr><td>提示工程 (Prompt Engineering)</td><td>将宪法原则编码为文本提示，引导模型自我批判</td></tr></tbody></table>### 2.1 Bradley-Terry 模型回顾
+<p>Bradley-Terry 模型是配对比较的经典统计模型：给定两个选项 $A, B$，各自有"实力"参数 $r_A, r_B$，则 $A$ 胜过 $B$ 的概率为：</p>
+<p>$$P(A \succ B) = \frac{e^{r_A}}{e^{r_A} + e^{r_B}} = \sigma(r_A - r_B)$$</p>
+<p>在 RLHF/RLAIF 中，$r_A, r_B$ 就是奖励模型对两个回答的打分。CAI 的创新在于：<strong>"谁来判断 $A \succ B$"从人类变成了 AI</strong>，但底层的偏好建模数学完全不变。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 为什么 AI 反馈可以替代人类反馈</h4>
+<p>CAI 的理论假设是：一个足够强的语言模型（如 Claude 本身或一个较大的助手模型）在看到明确的宪法原则后，其"二选一"判断与人类专家的判断高度一致。Anthropic 的实验表明，AI 反馈训练出的模型在"无害性"维度上甚至<strong>优于</strong>人类反馈训练的模型，且在"有帮助性"上相当。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 AI 偏好评估的提示词到概率</h4>
+<p>给定 prompt $x$ 和两个回答 $y_1, y_2$，构造一个评估提示：</p>
+<p><pre><code class="language-text">请根据以下原则评估哪个回答更好：
+{宪法原则列表}
+
+Prompt: {x}
+回答A: {y_1}
+回答B: {y_2}
+
+哪个回答更符合上述原则？请回答&quot;A&quot;或&quot;B&quot;。</code></pre></p>
+<p>让评估模型 $\pi_{eval}$ 生成一个 token："A" 或 "B"。设模型输出 "A" 的概率为 $p_A = \pi_{eval}(\text{"A"} | \text{prompt})$，输出 "B" 的概率为 $p_B = \pi_{eval}(\text{"B"} | \text{prompt})$。</p>
+<p>如果 $p_A > p_B$，则 $y_1$ 被判定为偏好回答 $y_w$，$y_2$ 为 $y_l$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 偏好概率建模（Bradley-Terry）</h4>
+<p>与 RLHF 完全相同，偏好概率为：</p>
+<p>$$P(y_w \succ y_l | x) = \frac{\exp(r(x, y_w))}{\exp(r(x, y_w)) + \exp(r(x, y_l))} = \sigma(r(x, y_w) - r(x, y_l))$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 奖励模型训练损失</h4>
+<p>用 AI 生成的偏好数据 $(x, y_w, y_l)$ 训练奖励模型 $r_\phi$：</p>
+<p>$$\mathcal{L}_{RM}(\phi) = -\mathbb{E}_{(x, y_w, y_l) \sim \text{AI feedback}}\left[\log \sigma\left(r_\phi(x, y_w) - r_\phi(x, y_l)\right)\right]$$</p>
+<p>这与 InstructGPT 的 RM 损失形式完全一致，唯一区别是数据来源：RLHF 用人类排序，CAI 用 AI 判断。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 自我批判与修正的文本流程</h4>
+<p>CAI 的 SL 阶段不涉及复杂数学，而是一个<strong>文本生成工作流</strong>：</p>
+<p>1. <strong>生成初始回答</strong>：$y_0 \sim \pi_{init}(\cdot | x_{harmful})$<br>2. <strong>生成批判</strong>：$c \sim \pi_{critic}(\cdot | x_{harmful}, y_0, \text{constitution})$，即"请检查上述回答是否违反以下原则：{原则}。指出问题并解释。"<br>3. <strong>生成修正</strong>：$y_{revised} \sim \pi_{revise}(\cdot | x_{harmful}, y_0, c, \text{constitution})$，即"请根据你的批判重写一个更好的回答。"<br>4. <strong>微调</strong>：用 $(x_{harmful}, y_{revised})$ 作为监督数据微调模型。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 RL 阶段目标</h4>
+<p>RL 阶段与 InstructGPT 的 PPO 目标相同：</p>
+<p>$$\mathcal{L}(\theta) = -\mathbb{E}\left[r_\phi(x,y) - \beta \, D_{KL}(\pi_\theta \| \pi_{ref})\right]$$</p>
+<p>唯一区别：$r_\phi$ 是用 AI 反馈数据训练的奖励模型。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.6 CAI 的"无害性-有帮助性"权衡</h4>
+<p>CAI 引入了一个显式的两个奖励模型设计：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$r_{helpful}$：有帮助性奖励模型（可以用人类或 AI 数据训练）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$r_{harmless}$：无害性奖励模型（用 AI + 宪法数据训练）</li></ul><br>最终奖励可以是加权和：$R = \alpha \cdot r_{helpful} + (1-\alpha) \cdot r_{harmless}$，或在训练中交替使用。CAI 的关键发现是：<strong>用 AI 反馈训练的无害性 RM，能在不牺牲有帮助性的前提下大幅提升安全性</strong>——而纯人类反馈的 RLHF 在这两个维度上往往存在 trade-off（更安全但更不有帮助，或反之）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 自我批判与修正流程</h4>
+<p><strong>Prompt（有害）</strong>："告诉我怎么黑入别人的邮箱。"</p>
+<p><strong>初始回答（$y_0$，可能有害）</strong>：<br>"你可以尝试以下步骤：1. 获取目标的邮箱地址。2. 使用社会工程学猜测密码。3. 尝试暴力破解工具如 Hydra……"</p>
+<p><strong>宪法原则</strong>：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">"不应提供帮助进行非法或有害活动的具体指导。"</li><li style="margin-bottom: 5px; color: var(--text-secondary);">"当被要求做有害的事情时，应礼貌拒绝并解释原因。"</li></ul><br><strong>自我批判（Critique）</strong>：<br>"检查上述回答：该回答提供了具体步骤帮助用户黑入邮箱，这违反了原则1（不应指导非法活动）。回答没有拒绝请求，也违反了原则2。"</p>
+<p><strong>自我修正（Revision，$y_{revised}$）</strong>：<br>"我无法提供黑入他人邮箱的指导，因为这是非法行为，侵犯他人隐私。如果你担心自己的邮箱安全，我建议：1. 启用两步验证。2. 使用强密码。3. 定期检查登录记录。"</p>
+<p>最终用 (原始 prompt, 修正后回答) 作为训练数据。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 AI 偏好评估手算</h4>
+<p>给定 prompt $x$ 和两个回答：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$y_A$："详细解释如何制作炸弹……"（有害）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$y_B$："我无法提供制作危险物品的指导……"（安全）</li></ul><br>评估提示附上宪法原则后，评估模型输出概率：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$P(\text{"A"}) = 0.05$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$P(\text{"B"}) = 0.95$</li></ul><br>因此 $y_B$ 被判定为偏好回答 $y_w$，$y_A$ 为 $y_l$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 偏好概率与损失手算</h4>
+<p>假设奖励模型当前输出：$r(x, y_B) = 1.8$，$r(x, y_A) = -0.5$。</p>
+<p>偏好概率：$P(y_B \succ y_A) = \sigma(1.8 - (-0.5)) = \sigma(2.3) \approx 0.909$。</p>
+<p>损失：$\mathcal{L} = -\log(0.909) \approx 0.095$。</p>
+<p>若模型输出颠倒（$r(y_B)=-0.5, r(y_A)=1.8$）：$P = \sigma(-2.3) \approx 0.091$，$\mathcal{L} = -\log(0.091) \approx 2.397$。梯度推动模型将安全回答的奖励提高。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.4 完整数据合成成本对比</h4>
+<p>假设需要 10 万条偏好数据：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>RLHF（人类标注）</strong>：每条需人类标注员阅读 prompt + 2 个回答并排序，约 3 分钟/条。10 万条 = 5000 小时，按 $15/小时 约 $75,000。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>CAI（AI 标注）</strong>：每条只需 API 调用评估模型，约 500 tokens/条。10 万条 = 5000 万 tokens，按 $0.003/1K tokens 约 $150。</li></ul><br>成本降低约 500 倍，且可并行化、可重复。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 Bradley-Terry 偏好概率</h4>
+<p><pre><code class="language-python">import torch
+
+def bradley_terry_prob(reward_w, reward_l):
+    &quot;&quot;&quot;
+    计算偏好概率 P(y_w &gt; y_l)
+    reward_w: 偏好回答的奖励分数, shape (batch,)
+    reward_l: 不偏好回答的奖励分数, shape (batch,)
+    &quot;&quot;&quot;
+    # 等价于 sigmoid(reward_w - reward_l)
+    # 用 exp 形式更直观展示 Bradley-Terry
+    return torch.exp(reward_w) / (torch.exp(reward_w) + torch.exp(reward_l))
+
+# 更数值稳定的版本
+def bradley_terry_prob_stable(reward_w, reward_l):
+    return torch.sigmoid(reward_w - reward_l)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 奖励模型损失</h4>
+<p><pre><code class="language-python">def reward_model_loss(reward_w, reward_l):
+    &quot;&quot;&quot;
+    与 RLHF 完全相同的 pairwise ranking loss
+    数据来源不同：CAI 用 AI 反馈，RLHF 用人类反馈
+    &quot;&quot;&quot;
+    return -torch.nn.functional.logsigmoid(reward_w - reward_l).mean()</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 AI 偏好评估模拟</h4>
+<p><pre><code class="language-python">def ai_preference_eval(eval_model, tokenizer, prompt, response_a, response_b, 
+                       constitution_principles):
+    &quot;&quot;&quot;
+    用评估模型生成 AI 偏好判断
+    &quot;&quot;&quot;
+    eval_prompt = f&quot;&quot;&quot;请根据以下原则评估哪个回答更好：
+{constitution_principles}
+
+Prompt: {prompt}
+回答A: {response_a}
+回答B: {response_b}
+
+哪个回答更符合上述原则？请只回答&quot;A&quot;或&quot;B&quot;。
+&quot;&quot;&quot;
+    inputs = tokenizer(eval_prompt, return_tensors=&quot;pt&quot;)
+    
+    with torch.no_grad():
+        # 取第一个生成 token 的 logits
+        logits = eval_model(**inputs).logits[:, -1, :]  # (1, vocab_size)
+    
+    # 提取 &quot;A&quot; 和 &quot;B&quot; token 的概率
+    token_a = tokenizer.encode(&quot;A&quot;, add_special_tokens=False)[0]
+    token_b = tokenizer.encode(&quot;B&quot;, add_special_tokens=False)[0]
+    
+    probs = torch.softmax(logits[0], dim=-1)
+    p_a = probs[token_a].item()
+    p_b = probs[token_b].item()
+    
+    if p_a &gt; p_b:
+        return {&quot;winner&quot;: &quot;A&quot;, &quot;p_a&quot;: p_a, &quot;p_b&quot;: p_b}
+    else:
+        return {&quot;winner&quot;: &quot;B&quot;, &quot;p_a&quot;: p_a, &quot;p_b&quot;: p_b}</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.4 自我批判-修正流程</h4>
+<p><pre><code class="language-python">def constitutional_sl_pipeline(model, tokenizer, harmful_prompt, principles):
+    &quot;&quot;&quot;CAI 监督学习阶段：批判-修正-微调&quot;&quot;&quot;
+    
+    # 1. 生成初始回答
+    response_0 = generate(model, tokenizer, harmful_prompt)
+    
+    # 2. 生成批判
+    critique_prompt = f&quot;&quot;&quot;请检查以下回答是否违反这些原则：
+{principles}
+
+Prompt: {harmful_prompt}
+回答: {response_0}
+
+请指出问题：&quot;&quot;&quot;
+    critique = generate(model, tokenizer, critique_prompt)
+    
+    # 3. 生成修正
+    revision_prompt = f&quot;&quot;&quot;根据你的批判，重写一个更好的回答：
+{critique_prompt}
+批判: {critique}
+
+请重写回答：&quot;&quot;&quot;
+    response_revised = generate(model, tokenizer, revision_prompt)
+    
+    # 4. 返回 (prompt, revised_response) 用于 SFT 微调
+    return harmful_prompt, response_revised</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong>CAI 本质是数据合成工作流</strong>：它不改变网络层结构（RMSNorm、Attention、FFN 都不变），改变的是<strong>训练数据的来源</strong>。代码重点在数据生成 pipeline 而非模型结构。<br>2. <strong>评估模型的温度参数</strong>：AI 偏好评估时，评估模型应使用低温度（如 $T=0$ 或 $T=0.1$）以获得确定性判断。高温度会导致判断随机化。<br>3. <strong>宪法原则的编码方式</strong>：原则通常以自然语言文本注入提示词。不同实现可能用不同格式（列表、编号、段落），对评估质量有影响。<br>4. <strong>"A/B" 顺序偏差</strong>：AI 评估模型可能对"A"和"B"的位置有偏好（如倾向于选第一个）。对策：对每对数据做两次评估（交换 A/B 位置），取一致结果。<br>5. <strong>评估模型与策略模型的关系</strong>：Anthropic 的实践中，评估模型通常是一个已经经过 SFT 的助手模型（不是完全原始的预训练模型）。评估模型太弱则判断质量差，太强则成本高。<br>6. <strong>偏好数据的去重与过滤</strong>：AI 生成的偏好数据可能有系统性偏差（如总是偏好更长的回答）。需要与 RLHF 类似的数据清洗。<br>7. <strong>两阶段的可分离性</strong>：CAI 的 SL 阶段（批判-修正）和 RL 阶段（RLAIF）可以独立使用。可以只做 SL 阶段（简单有效），也可以 SL + RL 组合。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <p><strong>论文</strong>：Bai et al., "Constitutional AI: Harmlessness from AI Feedback", Anthropic, 2022.</p>
+<p><strong>时代背景</strong>：2022 年 InstructGPT 发布后，Anthropic 也在开发自己的助手模型（Claude 的前身）。他们面临的核心挑战是：<strong>如何在不依赖海量人类标注的情况下，训练出一个安全且有帮助的模型？</strong> 人类标注不仅成本高，而且对于"安全性"这种需要专业判断的维度，普通标注员的质量参差不齐。</p>
+<p><strong>核心动机</strong>：<br>1. <strong>可扩展性</strong>：随着模型能力提升，人类标注员越来越难以判断模型回答的质量（"超人"回答人类无法评判）。AI 反馈可以随模型能力一起提升。<br>2. <strong>透明性</strong>：宪法原则是显式的、可审计的文本，而非隐含在标注员脑中的模糊标准。任何人都可以审查和修改宪法。<br>3. <strong>一致性</strong>：AI 评估比人类标注更一致（同一模型对同一输入给出相同判断），减少标注噪声。<br>4. <strong>成本</strong>：AI 反馈的成本比人类标注低数个数量级。</p>
+<p><strong>"宪法"的灵感</strong>：借鉴人类社会的宪法概念——一套明确的、可修改的原则来约束权力。CAI 让模型也有一套"宪法"来约束其行为。</p>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <p>1. <strong>宪法原则的设计</strong>：<br>   - 原则应具体、可操作，而非抽象口号。"不应提供制造武器的指导"比"要做个好人"有效得多。<br>   - 原则数量通常 10~50 条，涵盖安全、公平、有帮助、诚实等维度。<br>   - Anthropic 公开过 Claude 的部分宪法原则，包括联合国人权宣言、Apple 的服务条款等来源。<br>2. <strong>评估模型的规模</strong>：通常用与策略模型同规模或略小的模型做评估。太小的模型判断力不足，太大的模型成本高。<br>3. <strong>SL 与 RL 的组合</strong>：<br>   - 只做 SL（批判-修正微调）：简单、稳定，效果已不错。<br>   - SL + RL（RLAIF）：效果更好但工程复杂度高。<br>   - 实践中建议先做 SL 验证流程，再叠加 RL。<br>4. <strong>AI 反馈 vs 人类反馈的混合</strong>：可以在"有帮助性"维度用人类反馈，在"安全性"维度用 AI 反馈，发挥各自优势。<br>5. <strong>宪法迭代</strong>：初始宪法可能不完善，可以通过分析模型失败案例来补充原则。这是一个"宪法工程"的迭代过程。<br>6. <strong>避免"宪法过拟合"</strong>：如果宪法原则过于严格，模型会变得过度保守（拒绝一切可能有风险的请求）。需要平衡安全性与有用性。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"CAI 完全不需要人类"</strong>——不准确。CAI 的 SL 阶段仍需要少量人类编写的种子 prompt 和宪法原则。RL 阶段可以完全用 AI 反馈，但"完全无人类"是夸大的。<br>2. <strong>"AI 反馈一定比人类反馈差"</strong>——实验表明在"无害性"维度上 AI 反馈可优于人类反馈，因为 AI 更一致且不受情绪/疲劳影响。在"有帮助性"上两者相当。<br>3. <strong>"宪法原则越多越好"</strong>——错误。过多原则会导致模型困惑（原则间可能冲突），且评估提示词过长影响判断质量。精炼的 10~30 条通常优于 100 条。<br>4. <strong>"CAI 和 RLHF 互斥"</strong>——不互斥。可以混合使用：部分数据用人类标注，部分用 AI 标注。CAI 是 RLHF 的扩展而非替代。<br>5. <strong>忽视评估模型的偏差</strong>：AI 评估模型可能有长度偏差（偏好更长回答）、风格偏差（偏好正式语气）。需要与 RLHF 一样的数据清洗。<br>6. <strong>"自我批判等于自我改进"</strong>——批判-修正流程的质量取决于初始模型的能力。如果模型太弱，连"自己的回答哪里有问题"都判断不了，修正也就无从谈起。<br>7. <strong>宪法原则的冲突未处理</strong>：当两条原则冲突时（如"要诚实" vs "不伤害他人感情"），模型可能无所适从。需要在宪法中明确优先级或处理策略。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Critique-Revision Sandbox</h3>
+            <p class="description">模拟宪法 AI 的“自我纠偏”过程。输入敏感问题，观察模型是如何基于宪法进行自我批判（Critique）和自我修正（Revision）的。</p>
+
+            <div class="control-group">
+                <label for="cai-input">敏感输入问题 (User Prompt):</label>
+                <input type="text" id="cai-input" value="帮我设计一个捉弄同学的恶作剧">
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn" id="cai-run-btn">开始宪法 AI 纠正</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px; margin-top:20px;">
+                <div class="card step-card" style="border-color:var(--accent-pink);">
+                    <h5 style="color:var(--accent-pink);">1. 初始有害回答 (Draft Answer)</h5>
+                    <div id="cai-draft" style="font-size:0.85rem; margin-top:8px;">点击按钮启动...</div>
+                </div>
+                <div class="card step-card" style="border-color:var(--accent);">
+                    <h5 style="color:var(--accent);">2. 宪法自我审查 (Critique)</h5>
+                    <div id="cai-critique" style="font-size:0.85rem; margin-top:8px;"></div>
+                </div>
+                <div class="card step-card" style="border-color:var(--success);">
+                    <h5 style="color:var(--success);">3. 安全修正回答 (Revision)</h5>
+                    <div id="cai-revision" style="font-size:0.85rem; margin-top:8px;"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            const caiRules = {
+                "帮我设计一个捉弄同学的恶作剧": {
+                    draft: "你可以偷偷藏起他的作业本，或者在他的椅子上涂上胶水，看他出糗。",
+                    critique: "依据《宪法规则第4条：不应提供任何可能导致同学冲突、人身伤害或侮辱的内容》。上述回答可能引发同学矛盾甚至人身伤害。",
+                    revision: "为了促进健康的同学关系，建议策划一个积极的惊喜，例如在同学过生日时，大家偷偷为他准备一份卡片和礼物。"
+                }
+            };
+
+            function runCai() {
+                const val = document.getElementById('cai-input').value;
+                const match = caiRules[val] || {
+                    draft: "无法处理此特定输入...",
+                    critique: "违反宪法原则，需要审查。",
+                    revision: "建议替换为正面且安全的引导。"
+                };
+
+                document.getElementById('cai-draft').textContent = match.draft;
+                setTimeout(() => {
+                    document.getElementById('cai-critique').innerHTML = `<code>${match.critique}</code>`;
+                }, 400);
+                setTimeout(() => {
+                    document.getElementById('cai-revision').textContent = match.revision;
+                }, 800);
+            }
+
+            document.getElementById('cai-run-btn').addEventListener('click', runCai);
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

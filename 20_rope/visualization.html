@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>20 RoPE (Rotary Position Embedding) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>20 RoPE (Rotary Position Embedding)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>RoPE（Rotary Position Embedding，旋转位置编码）是苏剑明等人在 2021 年提出的位置编码方法，目前是大模型中最主流的位置编码方案（LLaMA、Qwen、Mistral、DeepSeek 等均采用）。与绝对位置编码不同，RoPE 的核心思想是：<strong>将特征维度两两组成复数，通过旋转矩阵将位置信息"乘入"Query 和 Key 向量，使得注意力分数天然只依赖于 Token 之间的相对距离</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>传统位置编码的局限：</p>
+<table><thead><tr><th>位置编码类型</th><th>问题</th></tr></thead><tbody><tr><td>绝对可学习位置编码</td><td>无法外推到训练长度之外</td></tr><tr><td>正弦位置编码</td><td>外推能力有限，且位置信息加在 Embedding 上容易被 LayerNorm 消除</td></tr><tr><td>ALiBi</td><td>外推能力强，但只做线性衰减，表达能力有限</td></tr><tr><td>T5 相对位置编码</td><td>需要额外的 bias embedding 表，且实现复杂</td></tr></tbody></table>RoPE 的目标：<strong>在不引入额外可学习参数的前提下，让注意力分数自动成为相对距离的函数，同时支持良好的外推</strong>。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想：用旋转编码位置</h4>
+<p>将 $d$ 维特征向量看作 $d/2$ 个二维复数。对于位置 $m$，将每个复数对旋转一个与 $m$ 成正比的角度。这样：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">位置 $m$ 的 Query $q_m$ 被旋转角度 $m\theta$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">位置 $n$ 的 Key $k_n$ 被旋转角度 $n\theta$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">它们的内积 $(R_m q)^T (R_n k)$ 自然只依赖于相对角度 $(m-n)\theta$</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在大模型中的地位</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2020</strong>：T5 使用相对位置 bias</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2021</strong>：RoPE 提出，被 GPT-NeoX、PaLM 等采用</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2023+</strong>：LLaMA 系列全面采用 RoPE，成为事实标准</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2024+</strong>：出现 RoPE 的改进版本（如 NTK-aware scaling、YaRN），用于扩展上下文长度到 128K+</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>复数与欧拉公式</td><td>将二维特征对看作复数，旋转对应乘以 $e^{i\theta}$</td></tr><tr><td>旋转矩阵</td><td>2D 旋转的矩阵表示，是 RoPE 的核心运算</td></tr><tr><td>内积与旋转的关系</td><td>证明旋转后内积只依赖相对角度</td></tr><tr><td>频率分配</td><td>不同维度对使用不同基角 $\theta_i$，类似多尺度分析</td></tr></tbody></table>### 2.1 复数旋转与欧拉公式
+<p>一个二维向量 $[x, y]$ 可以看作复数 $z = x + iy$。乘以 $e^{i\theta} = \cos\theta + i\sin\theta$ 等价于在复平面上旋转角度 $\theta$：</p>
+<p>$$z' = z \cdot e^{i\theta} = (x + iy)(\cos\theta + i\sin\theta) = (x\cos\theta - y\sin\theta) + i(x\sin\theta + y\cos\theta)$$</p>
+<p>对应的矩阵形式：</p>
+<p>$$\begin{pmatrix} x' \\ y' \end{pmatrix} = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix} \begin{pmatrix} x \\ y \end{pmatrix}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 内积的旋转不变性</h4>
+<p>对于两个向量 $q, k$，分别旋转 $m\theta$ 和 $n\theta$：</p>
+<p>$$(R_m q)^T (R_n k) = q^T R_m^T R_n k = q^T R_{n-m} k$$</p>
+<p>因为 $R_m^T = R_{-m}$（旋转矩阵的转置等于反向旋转），且 $R_{-m} R_n = R_{n-m}$。这证明了<strong>旋转后的内积只依赖于相对位置 $n - m$</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 多尺度频率分配</h4>
+<p>RoPE 为第 $i$ 个二维对分配不同的基角频率：</p>
+<p>$$\theta_i = 10000^{-2i/d}, \quad i = 0, 1, \dots, d/2-1$$</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$i = 0$：$\theta_0 = 1$（最高频率，旋转最快，捕捉短距离信息）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$i = d/2 - 1$：$\theta_{d/2-1} \approx 0.0001$（最低频率，旋转最慢，捕捉长距离信息）</li></ul>
+这类似于多尺度分析：不同维度对关注不同尺度的位置差异。
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 二维旋转</h4>
+<p>将向量 $x \in \mathbb{R}^d$ 拆分为 $d/2$ 个二维分量 $[x_{2i}, x_{2i+1}]$。对于位置 $m$，第 $i$ 个二维子空间的分量乘以旋转矩阵：</p>
+<p>$$R_{\Theta, m} \begin{pmatrix} x_{2i} \\ x_{2i+1} \end{pmatrix} = \begin{pmatrix} \cos(m\theta_i) & -\sin(m\theta_i) \\ \sin(m\theta_i) & \cos(m\theta_i) \end{pmatrix} \begin{pmatrix} x_{2i} \\ x_{2i+1} \end{pmatrix}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 完整旋转矩阵</h4>
+<p>对整个 $d$ 维向量的旋转矩阵 $R_{\Theta, m} \in \mathbb{R}^{d \times d}$ 是 $d/2$ 个 2×2 旋转矩阵的块对角组合：</p>
+<p>$$R_{\Theta, m} = \text{diag}\left(R(m\theta_0), R(m\theta_1), \dots, R(m\theta_{d/2-1})\right)$$</p>
+<p>其中基角 $\theta_i = 10000^{-2i/d}$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 旋转后的注意力</h4>
+<p>Query 和 Key 分别旋转：</p>
+<p>$$\tilde{q}_m = R_{\Theta, m} q, \quad \tilde{k}_n = R_{\Theta, n} k$$</p>
+<p>注意力分数：</p>
+<p>$$\text{Score}(m, n) = \tilde{q}_m^T \tilde{k}_n = (R_m q)^T (R_n k) = q^T R_{n-m} k$$</p>
+<p>这使自注意力机制天生感知相对距离 $n - m$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 高效计算形式</h4>
+<p>实际实现中不需要构造完整的 $d \times d$ 稀疏矩阵，而是用逐元素运算：</p>
+<p>$$\tilde{x}_{2i} = x_{2i} \cos(m\theta_i) - x_{2i+1} \sin(m\theta_i)$$<br>$$\tilde{x}_{2i+1} = x_{2i} \sin(m\theta_i) + x_{2i+1} \cos(m\theta_i)$$</p>
+<p>等价地，用奇偶拆分：</p>
+<p>$$\tilde{x}_{\text{even}} = x_{\text{even}} \odot \cos(m\Theta) - x_{\text{odd}} \odot \sin(m\Theta)$$<br>$$\tilde{x}_{\text{odd}} = x_{\text{even}} \odot \sin(m\Theta) + x_{\text{odd}} \odot \cos(m\Theta)$$</p>
+<p>其中 $\Theta = [\theta_0, \theta_1, \dots, \theta_{d/2-1}]$，$\odot$ 为逐元素乘法。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 二维旋转手算</h4>
+<p>设 $x = [1.0, 0.0]$（指向正x轴的单位向量），$\theta = 30° = \pi/6$：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">位置 $m = 0$：旋转角 $0°$，$\tilde{x} = [1.0, 0.0]$（不变）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">位置 $m = 1$：旋转角 $30°$，$\tilde{x} = [\cos 30°, \sin 30°] = [0.866, 0.500]$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">位置 $m = 2$：旋转角 $60°$，$\tilde{x} = [\cos 60°, \sin 60°] = [0.500, 0.866]$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">位置 $m = 6$：旋转角 $180°$，$\tilde{x} = [-1.0, 0.0]$（指向负x轴）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 相对距离验证</h4>
+<p>设 $q = [1, 0]$, $k = [1, 0]$, $\theta = \pi/6$：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$m=2, n=1$（距离 1）：$\text{Score} = \cos((2-1)\theta) = \cos(30°) = 0.866$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$m=3, n=1$（距离 2）：$\text{Score} = \cos((3-1)\theta) = \cos(60°) = 0.500$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$m=4, n=1$（距离 3）：$\text{Score} = \cos((4-1)\theta) = \cos(90°) = 0.000$</li></ul>
+注意力分数随距离单调递减，且只依赖 $m - n$。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 多尺度频率</h4>
+<p>设 $d = 8$（4 个二维对），频率分配：</p>
+<table><thead><tr><th>维度对 $i$</th><th>$\theta_i$</th><th>$m=1$ 时角度</th><th>$m=10$ 时角度</th><th>捕捉尺度</th></tr></thead><tbody><tr><td>0</td><td>1.0</td><td>57.3°</td><td>573° (2.1圈)</td><td>极短距离</td></tr><tr><td>1</td><td>0.01</td><td>0.57°</td><td>5.73°</td><td>中等距离</td></tr><tr><td>2</td><td>0.0001</td><td>0.006°</td><td>0.057°</td><td>长距离</td></tr><tr><td>3</td><td>0.000001</td><td>0.00006°</td><td>0.00057°</td><td>极长距离</td></tr></tbody></table>高频维度对快速旋转，对短距离敏感；低频维度对缓慢旋转，对长距离敏感。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+import math
+
+def precompute_freqs_cis(head_dim, max_seq_len, theta=10000.0):
+    &quot;&quot;&quot;预计算 RoPE 的频率矩阵&quot;&quot;&quot;
+    # 频率: theta_i = 10000^(-2i/d)
+    freqs = 1.0 / (theta ** (
+        torch.arange(0, head_dim, 2).float() / head_dim
+    ))  # [head_dim/2]
+    # 位置索引
+    t = torch.arange(max_seq_len).float()  # [max_seq_len]
+    # 外积: [max_seq_len, head_dim/2]
+    freqs = torch.outer(t, freqs)
+    # 转为复数: cos + i*sin
+    freqs_cis = torch.polar(
+        torch.ones_like(freqs), freqs
+    )  # [max_seq_len, head_dim/2] complex
+    return freqs_cis
+
+def apply_rotary_emb(x, freqs_cis):
+    &quot;&quot;&quot;将 RoPE 应用于输入张量
+    x: [batch, seq_len, num_heads, head_dim]
+    freqs_cis: [seq_len, head_dim/2] complex
+    &quot;&quot;&quot;
+    # 将 x 的最后一维两两组成复数
+    x_complex = torch.view_as_complex(
+        x.float().reshape(*x.shape[:-1], -1, 2)
+    )  # [batch, seq, heads, head_dim/2] complex
+    
+    # 广播乘法（复数乘法 = 旋转）
+    freqs_cis = freqs_cis.unsqueeze(0).unsqueeze(2)  # [1, seq, 1, head_dim/2]
+    x_rotated = x_complex * freqs_cis  # 复数乘法
+    
+    # 转回实数
+    x_out = torch.view_as_real(x_rotated).flatten(-2)
+    return x_out.type_as(x)
+
+# 简化版（不使用复数，直接用三角函数）
+def apply_rotary_emb_simple(x, cos, sin):
+    &quot;&quot;&quot;简化版 RoPE
+    x: [batch, seq_len, num_heads, head_dim]
+    cos, sin: [seq_len, head_dim/2]
+    &quot;&quot;&quot;
+    x1 = x[..., 0::2]  # 偶数维 [batch, seq, heads, head_dim/2]
+    x2 = x[..., 1::2]  # 奇数维
+    
+    x_rot = torch.zeros_like(x)
+    x_rot[..., 0::2] = x1 * cos - x2 * sin
+    x_rot[..., 1::2] = x1 * sin + x2 * cos
+    return x_rot</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>成对旋转</strong>：旋转是在特征维度上<strong>成对（Pairwise）</strong>进行的。维度 $0$ 和 $1$ 组成复数旋转，维度 $2$ 和 $3$ 组成复数旋转，以此类推。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>只作用于 Q 和 K</strong>：RoPE 只旋转 Query 和 Key，<strong>不旋转 Value</strong>。因为注意力分数 $Q^T K$ 需要包含位置信息，而 Value 只是加权求和的内容。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>预计算优化</strong>：$\cos$ 和 $\sin$ 值可以预计算并缓存，推理时只需查表，开销极小。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>复数乘法的高效实现</strong>：PyTorch 的 <code>torch.view_as_complex</code> + <code>torch.polar</code> 可以利用 GPU 的复数运算加速。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>上下文长度扩展</strong>：RoPE 的外推能力可以通过 NTK-aware scaling 或 YaRN 等方法进一步增强，将训练长度 4K 扩展到推理长度 128K+。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>与 ALiBi 的区别</strong>：ALiBi 在注意力分数上加线性偏置，RoPE 在 Q/K 上乘旋转矩阵。RoPE 的优势是更灵活的多尺度建模，ALiBi 的优势是更简单且外推更稳定。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>RoPE 2D Vector Rotater</h3>
+            <p class="description">RoPE 通过将二维子特征当做复数进行角度旋转来注入位置信息。拖动滑块改变位置 $m$ 与频率角度，观察特征向量在复平面上的旋转轨迹。</p>
+
+            <div class="control-grid-2">
+                <div class="control-group">
+                    <label for="rp-pos">Token 位置 (pos): <span id="rp-pos-val">1</span></label>
+                    <input type="range" id="rp-pos" min="0" max="6" value="1">
+                </div>
+                <div class="control-group">
+                    <label for="rp-theta">基角频率 (θ) 弧度: <span id="rp-theta-val">0.52</span></label>
+                    <input type="range" id="rp-theta" min="0.1" max="1.0" step="0.1" value="0.52">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:15px; margin-top:20px;">
+                <div>
+                    <h5>特征在复平面的旋转 (Real vs Imaginary)</h5>
+                    <canvas id="rp-chart" width="260" height="260" style="background: rgba(15, 23, 42, 0.6); border-radius: 50%; border: 1px solid var(--border); display:block; margin:0 auto;"></canvas>
+                </div>
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <div class="card math-block" style="background: rgba(255,255,255,0.015);">
+                        <h5>旋转后坐标:</h5>
+                        <div style="font-family:monospace; font-size:0.85rem; line-height:1.8;">
+                            旋转角 pos * θ: <span id="rp-angle" style="color:var(--accent);">0.52 rad</span><br>
+                            X' (实部): <span id="rp-x" style="color:var(--success);">0.866</span><br>
+                            Y' (虚部): <span id="rp-y" style="color:var(--success);">0.500</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function drawRpChart() {
+                const pos = parseInt(document.getElementById('rp-pos').value);
+                const theta = parseFloat(document.getElementById('rp-theta').value);
+                
+                document.getElementById('rp-pos-val').textContent = pos;
+                document.getElementById('rp-theta-val').textContent = theta.toFixed(2);
+
+                const angle = pos * theta;
+                document.getElementById('rp-angle').textContent = angle.toFixed(2) + " rad (" + (angle * 180 / Math.PI).toFixed(0) + "°)";
+
+                const x = Math.cos(angle);
+                const y = Math.sin(angle);
+
+                document.getElementById('rp-x').textContent = x.toFixed(3);
+                document.getElementById('rp-y').textContent = y.toFixed(3);
+
+                const canvas = document.getElementById('rp-chart');
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                const cx = canvas.width / 2;
+                const cy = canvas.height / 2;
+                const r = 90; // radius scale
+
+                // Axis
+                ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(canvas.width, cy); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, canvas.height); ctx.stroke();
+
+                // Unit Circle
+                ctx.strokeStyle = 'rgba(0, 242, 254, 0.15)';
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke();
+
+                // Vector
+                ctx.strokeStyle = '#00F2FE';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                // In canvas, y goes down, so we subtract
+                const targetX = cx + x * r;
+                const targetY = cy - y * r;
+                ctx.lineTo(targetX, targetY);
+                ctx.stroke();
+
+                // Dot
+                ctx.fillStyle = '#FF5E62';
+                ctx.beginPath();
+                ctx.arc(targetX, targetY, 5, 0, Math.PI*2);
+                ctx.fill();
+            }
+
+            document.getElementById('rp-pos').addEventListener('input', drawRpChart);
+            document.getElementById('rp-theta').addEventListener('input', drawRpChart);
+            drawRpChart();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

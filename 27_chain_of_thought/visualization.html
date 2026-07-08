@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>27 Chain of Thought - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>27 Chain of Thought</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p><code>思维链</code>（Chain of Thought, CoT）是大语言模型时代最具影响力的提示技术之一。它的核心思想极其朴素却极其有效：<strong>不要让模型直接给出最终答案，而是引导模型把推理过程一步一步写出来，再在最后给出答案。</strong></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>在 CoT 出现之前，人们使用大语言模型解决数学题、逻辑题时，通常采用"直接提问"模式：</p>
+<p><pre><code class="language-text">问：小明有5个苹果，吃了2个，又买了3个，现在有几个？
+答：6个</code></pre></p>
+<p>然而当问题变复杂（多步推理、需要中间计算）时，直接回答模式的准确率会急剧下降。原因在于：Transformer 的自回归生成本质上是"一次预测一个 token"，当模型需要在单步内完成"理解题意 → 拆解步骤 → 心算中间结果 → 综合得出答案"时，中间计算被压缩在极少的 token 里，极易出错。</p>
+<p>CoT 的洞察是：<strong>既然模型每生成一个 token 都会把它加入上下文重新参与 attention 计算，那么让模型先写出中间步骤，就等于让模型把自己的"工作记忆"外化到上下文中，后续步骤可以 attend 到这些显式的中间结果，从而大幅降低出错概率。</strong></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p>CoT 有两种典型触发方式：</p>
+<p>1. <strong>Few-shot CoT</strong>：在 prompt 中给出几个带推理过程的示例，模型模仿这种"先推理后回答"的格式。<br>2. <strong>Zero-shot CoT</strong>：在 prompt 末尾加上一句魔法咒语 <code>"Let's think step by step."</code>，即可激发模型展开推理。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">2022 年 1 月，Wei 等人发表《Chain-of-Thought Prompting Elicits Reasoning in Large Language Models》，首次系统证明 CoT 能让大模型在 GSM8K 等推理基准上大幅提升。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">CoT 是后续一系列工作的基石：Self-Consistency（多路径投票）、Tree of Thoughts（树搜索）、ReAct（推理+工具调用）、Process Reward Model（过程奖励）等都建立在"显式中间推理"这一思想之上。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">在 RLHF/RLAIF 时代，CoT 成为训练推理模型（如 OpenAI o1、DeepSeek-R1）的核心范式：模型被训练为"先长篇推理、再给出答案"。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.4 为什么只有大模型才涌现 CoT 能力</h4>
+<p>一个关键发现是：CoT 能力是<strong>涌现的</strong>（emergent）。在小模型（<10B 参数）上，加 CoT 提示反而可能降低性能；只有当模型规模超过某个阈值（约 60B+）后，CoT 才带来显著收益。直觉解释：小模型的单步推理能力不足以支撑"写出正确中间步骤"，错误的中间步骤会误导后续生成，反而比直接猜更糟。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>核心思想</th><th>搜索空间</th><th>计算开销</th><th>适用场景</th></tr></thead><tbody><tr><td>直接回答</td><td>一步到位</td><td>单条路径</td><td>最低</td><td>简单任务</td></tr><tr><td>CoT</td><td>线性逐步推理</td><td>单条路径</td><td>中</td><td>多步推理</td></tr><tr><td>Self-Consistency</td><td>多条 CoT 投票</td><td>$N$ 条独立路径</td><td>$N\times$</td><td>高准确率需求</td></tr><tr><td>Tree of Thoughts</td><td>树搜索+回溯</td><td>树状路径</td><td>高</td><td>需要规划/搜索的任务</td></tr><tr><td>ReAct</td><td>CoT + 工具调用</td><td>带外部反馈的路径</td><td>中-高</td><td>需要外部信息</td></tr><tr><td>Process Reward Model</td><td>对每步推理打分</td><td>带过程奖励的路径</td><td>高（需训练PRM）</td><td>训练推理模型</td></tr></tbody></table>### 10.1 CoT vs Tree of Thoughts
+<p>CoT 是"一条路走到底"，没有回溯；ToT 允许在中间步骤评估、剪枝、回溯，适合需要前瞻和搜索的任务（如 24 点游戏、创意写作），但计算开销大得多。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">10.2 CoT vs ReAct</h4>
+<p>CoT 的推理完全在模型内部进行，无法获取外部信息；ReAct 在推理过程中插入工具调用（搜索、计算器等），将外部观察纳入上下文，适合需要实时信息或精确计算的任务。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文</strong>：Wei et al., "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", NeurIPS 2022</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Zero-shot CoT</strong>：Kojima et al., "Large Language Models are Zero-Shot Reasoners", NeurIPS 2022</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Self-Consistency</strong>：Wang et al., "Self-Consistency Improves Chain of Thought Reasoning in Language Models", ICLR 2023</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>涌现能力</strong>：Wei et al., "Emergent Abilities of Large Language Models", TMLR 2022</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>过程奖励</strong>：Lightman et al., "Let's Verify Step by Step", ICLR 2024</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>推理模型综述</strong>：Survey on Reasoning with Language Models (2024)</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>相关博客</strong>：Google Research Blog "Chain-of-Thought Prompting"</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>条件概率链式法则</td><td>将联合概率 $P(Y, R \mid X)$ 分解为逐步条件概率的乘积，这是 CoT 的数学基础</td></tr><tr><td>自回归分解</td><td>Transformer 逐 token 生成，每步条件依赖于全部历史 token，CoT 利用这一点把"思考"写入历史</td></tr><tr><td>贝叶斯视角下的中间变量</td><td>推理链 $R$ 可视为引入的辅助变量（latent variable），通过边际化 $R$ 来提升 $P(Y\mid X)$</td></tr><tr><td>信息论中的互信息</td><td>中间步骤 $R$ 携带了从 $X$ 到 $Y$ 的大部分信息，降低了单步映射的信息瓶颈</td></tr><tr><td>计算复杂度理论</td><td>CoT 相当于用更多"计算步"（生成 token）换取更低的"单步推理难度"，类似计算复杂度中的时间-空间权衡</td></tr></tbody></table>### 2.1 条件概率链式法则详解
+<p>对于任意随机变量序列 $X_1, X_2, \dots, X_n$，其联合概率可分解为：</p>
+<p>$$P(X_1, X_2, \dots, X_n) = \prod_{i=1}^{n} P(X_i \mid X_{<i})$$</p>
+<p>这就是自回归语言模型的数学根基。CoT 的精妙之处在于：它不是改变这个分解本身，而是<strong>改变了分解的粒度</strong>——把"直接从 $X$ 到 $Y$"的一步映射，替换为"从 $X$ 到 $r_1$ 到 $r_2$ ... 到 $Y$"的多步映射，每一步的条件概率都更容易被模型正确估计。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 辅助变量视角</h4>
+<p>从概率图模型角度看，CoT 引入了一组辅助变量 $R = (r_1, \dots, r_n)$：</p>
+<p>$$P(Y \mid X) = \sum_R P(Y, R \mid X) = \sum_R P(R \mid X) P(Y \mid X, R)$$</p>
+<p>直接模式下模型试图直接拟合 $P(Y \mid X)$；CoT 模式下模型显式生成某个 $R$，然后基于 $P(Y \mid X, R)$ 给出答案。由于 $R$ 携带了从 $X$ 推导 $Y$ 的中间信息，条件熵 $H(Y \mid X, R) \leq H(Y \mid X)$，即给定推理链后答案的不确定性更低。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 直接回答模式</h4>
+<p>模型直接根据问题 $X$ 生成答案 $Y$（一个 token 序列）：</p>
+<p>$$P(Y \mid X) = \prod_{j=1}^{|Y|} P(y_j \mid X, y_{<j})$$</p>
+<p>这里模型需要在一个"跳跃"中完成所有推理。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 思维链模式</h4>
+<p>模型先生成推理链 $R = [r_1, r_2, \dots, r_n]$（每个 $r_i$ 可以是一个或多个 token），再生成答案 $Y$。联合概率：</p>
+<p>$$P(Y, R \mid X) = P(R \mid X) \cdot P(Y \mid X, R)$$</p>
+<p>展开为完整的自回归乘积链：</p>
+<p>$$\boxed{P(Y, R \mid X) = \prod_{i=1}^{n} P(r_i \mid X, r_{<i}) \cdot \prod_{j=1}^{|Y|} P(y_j \mid X, R, y_{<j})}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 为什么 CoT 能提升准确率——逐步推导</h4>
+<p><strong>关键定理（直觉版）</strong>：如果存在一条推理链 $R^*$ 使得 $P(Y_{\text{correct}} \mid X, R^*)$ 接近 1，而 $P(Y_{\text{correct}} \mid X)$ 较低，那么 CoT 生成模式有更高概率输出正确答案。</p>
+<p><strong>推导</strong>：</p>
+<p>1. 直接模式下，模型输出正确答案的概率为 $P_{\text{direct}} = P(Y_{\text{correct}} \mid X)$。<br>2. CoT 模式下，模型输出正确答案的概率为：</p>
+<p>$$P_{\text{CoT}} = \sum_R P(R \mid X) P(Y_{\text{correct}} \mid X, R)$$</p>
+<p>3. 如果模型能以概率 $p_R$ 生成好的推理链 $R^*$，且 $P(Y_{\text{correct}} \mid X, R^*) = p_Y$ 接近 1，则：</p>
+<p>$$P_{\text{CoT}} \geq p_R \cdot p_Y$$</p>
+<p>4. 当 $p_R \cdot p_Y > P_{\text{direct}}$ 时，CoT 带来净收益。这正是大模型的情况：大模型 $p_R$ 高（能写出正确推理），$p_Y$ 高（基于正确推理得出正确答案），而 $P_{\text{direct}}$ 低（一步推理太难）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 Self-Consistency 公式</h4>
+<p>Self-Consistency 是 CoT 的重要增强：采样 $N$ 条推理链 $\{R^{(1)}, \dots, R^{(N)}\}$，对每条得到答案 $Y^{(i)}$，取多数投票：</p>
+<p>$$Y^* = \arg\max_Y \sum_{i=1}^{N} \mathbb{1}[Y^{(i)} = Y]$$</p>
+<p>更精细的版本按路径概率加权：</p>
+<p>$$Y^* = \arg\max_Y \sum_{i: Y^{(i)}=Y} P(Y^{(i)}, R^{(i)} \mid X)$$</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 简单算术题</h4>
+<p><strong>问题</strong>：<code>小明有 5 个苹果，吃了 2 个，又买了 3 个，现在有几个？</code></p>
+<p><strong>直接回答模式</strong>（模拟概率）：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">模型看到"5个苹果...现在有几个"，最可能直接输出 <code>5</code>（注意力被"5"这个数字吸引，概率最高）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">正确答案 <code>6</code> 的概率较低，因为需要完成两步运算。</li></ul><br><strong>思维链模式</strong>：<br><pre><code class="language-text">第一步：原有 5 个，吃了 2 个，剩下 5 - 2 = 3 个。
+第二步：又买了 3 个，所以现在有 3 + 3 = 6 个。
+答案是: 6个</code></pre><br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">生成 <code>5 - 2 = 3</code> 后，<code>3</code> 进入上下文。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">生成 <code>3 + 3 = 6</code> 时，模型 attend 到上一步的 <code>3</code>，计算变得几乎确定。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">最终 <code>6</code> 的概率远高于直接模式。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 手算概率链</h4></p>
+<p>假设简化为离散步骤，每步只有 2 个候选 token：</p>
+<table><thead><tr><th>步骤</th><th>候选</th><th>概率</th></tr></thead><tbody><tr><td>$r_1$</td><td>"5-2=3"</td><td>0.9</td></tr><tr><td>$r_1$</td><td>"5-2=2"</td><td>0.1</td></tr><tr><td>$r_2 \mid r_1=\text{"5-2=3"}$</td><td>"3+3=6"</td><td>0.95</td></tr><tr><td>$r_2 \mid r_1=\text{"5-2=3"}$</td><td>"3+3=5"</td><td>0.05</td></tr><tr><td>$r_2 \mid r_1=\text{"5-2=2"}$</td><td>"2+3=6"</td><td>0.3</td></tr><tr><td>$r_2 \mid r_1=\text{"5-2=2"}$</td><td>"2+3=5"</td><td>0.7</td></tr></tbody></table>正确答案概率：
+$$P_{\text{CoT}} = 0.9 \times 0.95 + 0.1 \times 0.3 = 0.855 + 0.03 = 0.885$$
+<p>而直接模式下 $P(Y=6 \mid X) \approx 0.3$。CoT 将准确率从 30% 提升到 88.5%。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p>CoT 本质是提示工程策略，不需要修改模型结构。但理解模型如何在生成中利用历史 token，有助于编写 CoT 相关的推理代码。</p>
+<p><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def generate_with_cot(model, tokenizer, question, max_new_tokens=256):
+    &quot;&quot;&quot;
+    使用 Zero-shot CoT 进行生成。
+    核心是在 prompt 末尾追加 &quot;Let&#x27;s think step by step.&quot;
+    &quot;&quot;&quot;
+    # 1. 构造 CoT prompt
+    cot_prompt = f&quot;{question}\nLet&#x27;s think step by step.\n&quot;
+    input_ids = tokenizer.encode(cot_prompt, return_tensors=&quot;pt&quot;).to(model.device)
+    
+    # 2. 自回归生成：每一步都将已生成的 token 纳入上下文
+    #    这正是 CoT 的数学基础——中间 token 成为后续 attention 的 key/value
+    with torch.no_grad():
+        for _ in range(max_new_tokens):
+            # 模型前向：输出下一个 token 的 logits
+            outputs = model(input_ids)
+            next_token_logits = outputs.logits[:, -1, :]  # [1, vocab_size]
+            
+            # 贪心解码（也可用 top-p / temperature 采样）
+            next_token_id = torch.argmax(next_token_logits, dim=-1, keepdim=True)
+            
+            # 遇到 EOS 则停止
+            if next_token_id.item() == tokenizer.eos_token_id:
+                break
+            
+            # 关键：将新 token 追加到 input_ids，成为下一步的上下文
+            # 中间推理 token 就这样&quot;外化&quot;为工作记忆
+            input_ids = torch.cat([input_ids, next_token_id], dim=-1)
+    
+    return tokenizer.decode(input_ids[0], skip_special_tokens=True)
+
+
+def generate_with_kv_cache(model, tokenizer, question, max_new_tokens=256):
+    &quot;&quot;&quot;
+    使用 KV-Cache 加速 CoT 生成。
+    CoT 会产生大量中间 token，KV-Cache 避免重复计算历史 attention。
+    &quot;&quot;&quot;
+    cot_prompt = f&quot;{question}\nLet&#x27;s think step by step.\n&quot;
+    input_ids = tokenizer.encode(cot_prompt, return_tensors=&quot;pt&quot;).to(model.device)
+    
+    # past_key_values 缓存历史 K/V，避免每步重算
+    past_key_values = None
+    
+    with torch.no_grad():
+        for _ in range(max_new_tokens):
+            outputs = model(
+                input_ids if past_key_values is None else input_ids[:, -1:],
+                past_key_values=past_key_values,
+                use_cache=True
+            )
+            past_key_values = outputs.past_key_values
+            next_token_logits = outputs.logits[:, -1, :]
+            next_token_id = torch.argmax(next_token_logits, dim=-1, keepdim=True)
+            
+            if next_token_id.item() == tokenizer.eos_token_id:
+                break
+            input_ids = torch.cat([input_ids, next_token_id], dim=-1)
+    
+    return tokenizer.decode(input_ids[0], skip_special_tokens=True)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 代码逐行解释</h4>
+<p>1. <code>cot_prompt</code> 的构造是 CoT 的全部"魔法"——<code>"Let's think step by step."</code> 这句话将模型引导到"先写推理"的生成模式。<br>2. 自回归循环中，每次 <code>model(input_ids)</code> 都把<strong>全部历史 token</strong>（包括已生成的推理步骤）送入模型，模型通过 causal attention 利用这些中间结果。<br>3. <code>next_token_id</code> 被追加到 <code>input_ids</code>，这就是"工作记忆外化"的实现。<br>4. KV-Cache 版本中，<code>past_key_values</code> 缓存了历史 attention 的 Key/Value 矩阵，避免每步 $O(n^2)$ 的重复计算，对长 CoT 尤为重要。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>CoT 的成功依赖于模型规模</strong>：小模型加 CoT 提示可能适得其反。在代码中如果发现小模型 CoT 后准确率下降，这是正常现象，不是 bug。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>中间 token 的 attention 可视化</strong>：用 attention 可视化工具观察模型在生成答案时 attend 到哪些中间步骤 token，能直观看到 CoT 的工作机制。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>生成长度与 max_new_tokens</strong>：CoT 推理链可能很长，<code>max_new_tokens</code> 设置过小会截断推理过程导致答案错误。实际应用中常设为 512~4096。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>解码策略的影响</strong>：贪心解码可能导致推理链走入"死胡同"；使用 temperature=0.7 + top-p=0.9 的采样配合 Self-Consistency 效果更佳。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>EOS 检测</strong>：模型可能在写完推理后忘记输出最终答案就生成 EOS。Few-shot 示例中明确展示"推理→答案"格式可缓解此问题。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.1 论文信息</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>标题</strong>：*Chain-of-Thought Prompting Elicits Reasoning in Large Language Models*</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>作者</strong>：Jason Wei, Yi Tay, Rishi Bommasani 等（Google Research）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时间</strong>：2022 年 1 月（NeurIPS 2022）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.2 时代背景</h4>
+<p>2021-2022 年，GPT-3 等大模型已在许多 NLP 任务上表现优异，但在需要多步推理的任务（数学应用题 GSM8K、逻辑推理、符号操作）上表现仍然很差。GSM8K 上即使是最大的模型也只有 10-20% 的准确率。研究者发现：人类解决这些问题时不会一步到位，而是写出中间步骤。问题在于——如何让模型也这样做？</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.3 关键实验发现</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">在 PaLM-540B 上，CoT few-shot prompting 让 GSM8K 准确率从 17.7% 跃升至 56.9%。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">在 10B 以下模型上，CoT 几乎无效果甚至有害——这是"涌现能力"的经典案例。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">CoT 对算术、常识、符号推理三类任务均有显著提升。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 何时使用 CoT</h4>
+<table><thead><tr><th>场景</th><th>是否推荐 CoT</th></tr></thead><tbody><tr><td>多步数学/逻辑推理</td><td>强烈推荐</td></tr><tr><td>常识推理</td><td>推荐</td></tr><tr><td>简单事实问答</td><td>不推荐（浪费 token）</td></tr><tr><td>翻译、摘要</td><td>不推荐</td></tr><tr><td>代码生成</td><td>推荐（类似规划）</td></tr></tbody></table>### 8.2 提示工程直觉
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Zero-shot CoT</strong>：<code>"Let's think step by step."</code> 简单有效，适合快速验证。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Few-shot CoT</strong>：提供 2-4 个高质量推理示例，效果通常优于 zero-shot。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>结构化推理</strong>：要求模型用 <code>"Step 1: ... Step 2: ..."</code> 格式输出，可进一步提升可读性和准确率。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>"Let's think carefully step by step"</strong> 比 <code>"Let's think step by step"</code> 有时效果更好——"carefully"一词降低了 temperature 的等效效果。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 与 Self-Consistency 配合</h4>
+<p>采样 $N=5\sim20$ 条推理链，取多数投票。这是几乎免费的准确率提升手段，代价是推理成本翻 $N$ 倍。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "CoT 让所有任务都变好"</h4>
+<p><strong>错误</strong>。CoT 对简单任务可能有害：它增加了输出长度和延迟，且对于不需要推理的任务（如"法国首都是哪里？"），中间步骤反而可能引入噪声。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "小模型加 CoT 也能提升"</h4>
+<p><strong>错误</strong>。CoT 是涌现能力。7B 以下模型加 CoT 往往降低性能，因为模型无法生成正确的中间步骤，错误步骤会误导后续生成。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "推理链越长越好"</h4>
+<p><strong>不一定</strong>。过长的推理链可能包含冗余或错误步骤，且消耗更多 token。研究表明存在"推理长度-准确率"的收益递减点。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 "CoT 等于让模型真正理解了推理"</h4>
+<p><strong>过度解读</strong>。CoT 提升的是"分步计算"的可靠性，但模型仍可能在简单逻辑上犯错（如符号推理中的错误传递）。CoT 是工具而非万能药。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Chain of Thought Reasoning Tracker</h3>
+            <p class="description">对比直接回答与思维链的生成机制。点击按钮，看大模型如何通过每一步中间状态逼近正确计算结果。</p>
+
+            <div class="control-group">
+                <label>数学题: 妈妈有10元钱，买苹果花去3元，买香蕉花去4元，现在剩下多少钱？</label>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-bottom: 20px;">
+                <button class="btn btn-secondary" onclick="runCot(false)">运行直接生成</button>
+                <button class="btn" onclick="runCot(true)">运行思维链推理 (CoT)</button>
+            </div>
+
+            <div class="card step-card" id="cot-result-box" style="display:none; border-color:var(--accent);">
+                <h5 style="color:var(--accent);" id="cot-mode-title">生成结果:</h5>
+                <pre id="cot-text-out" style="white-space:pre-wrap; font-family:monospace; font-size:0.9rem; margin-top:8px; line-height:1.5; color:#fff;"></pre>
+            </div>
+        </div>
+        <script>
+            function runCot(useCot) {
+                const box = document.getElementById('cot-result-box');
+                box.style.display = 'block';
+
+                const title = document.getElementById('cot-mode-title');
+                const text = document.getElementById('cot-text-out');
+
+                if (useCot) {
+                    title.textContent = "思维链逐步推演:";
+                    title.style.color = "var(--success)";
+                    box.style.borderColor = "var(--success)";
+                    
+                    text.innerHTML = `
+                        1. 初始资金: <code>10 元</code><br>
+                        2. 第一步：买苹果花去 3 元 -> 剩下 <code>10 - 3 = 7 元</code><br>
+                        3. 第二步：买香蕉花去 4 元 -> 剩下 <code>7 - 4 = 3 元</code><br>
+                        <strong>最终正确答案: 3 元</strong>
+                    `;
+                } else {
+                    title.textContent = "直接快速猜答:";
+                    title.style.color = "var(--accent-pink)";
+                    box.style.borderColor = "var(--accent-pink)";
+                    text.innerHTML = `
+                        大模型未经过中间步骤直接生成下一词：<br>
+                        <strong>错误答案预测: 5 元</strong> (由于缺乏推算概率加权，大模型在一步解码中极易产生计算幻觉)
+                    `;
+                }
+            }
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

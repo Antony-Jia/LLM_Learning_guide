@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>30 DPO - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>30 DPO</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>DPO（Direct Preference Optimization，直接偏好优化）是 2023 年由斯坦福大学提出的一种<strong>革命性的大模型对齐方法</strong>。它彻底改变了 RLHF（Reinforcement Learning from Human Feedback）的范式。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>在 DPO 之前，让大模型"对齐人类偏好"的标准流程是 RLHF，包含三个阶段：</p>
+<p>1. <strong>SFT（监督微调）</strong>：用指令数据微调基座模型。<br>2. <strong>训练奖励模型（RM）</strong>：用人类偏好数据（chosen vs rejected）训练一个独立的奖励模型。<br>3. <strong>PPO 强化学习</strong>：用奖励模型的分数作为奖励信号，通过 PPO 算法微调策略模型，同时用 KL 散度约束策略不偏离参考模型太远。</p>
+<p>这个流程的问题：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>工程复杂</strong>：需要训练和维护奖励模型，需要实现 PPO 算法。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>显存巨大</strong>：训练时需要同时加载策略模型、参考模型、奖励模型、价值模型（Critic），4 个模型同时驻留显存。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>训练不稳定</strong>：PPO 是在线强化学习算法，对超参数敏感，容易发散。</li></ul><br>DPO 的核心洞察是：<strong>通过数学变换，可以直接从偏好数据推导出最优策略，无需显式训练奖励模型，也无需 PPO 强化学习。</strong> DPO 将偏好对齐简化为一个简单的分类损失函数，用标准的监督学习训练即可。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p>DPO 的数学推导链：</p>
+<p>1. 从 RLHF 的目标函数出发（最大化奖励，同时 KL 约束不偏离参考模型）。<br>2. 证明该目标有<strong>闭式解</strong>：最优策略 $\pi^*$ 可以用奖励函数 $r$ 和参考策略 $\pi_{ref}$ 显式表示。<br>3. 反过来，从闭式解中解出奖励函数 $r$ 关于策略 $\pi$ 的表达式——这就是"隐式奖励"。<br>4. 将隐式奖励代入偏好模型（Bradley-Terry 模型），得到一个<strong>只涉及策略模型和参考模型</strong>的损失函数。<br>5. 这个损失函数就是 DPO 损失，直接用梯度下降优化即可。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">2023 年 5 月，Rafailov 等人发表《Direct Preference Optimization: Your Language Model is Secretly a Reward Model》。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">DPO 迅速成为最流行的对齐方法之一，被 Llama-2/3、Mistral 等主流模型采用。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">DPO 的思想催生了一系列变体：IPO、KTO、ORPO、SimPO 等，形成了"偏好优化"研究分支。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>需要奖励模型</th><th>需要 PPO</th><th>需要参考模型</th><th>训练稳定性</th><th>显存</th></tr></thead><tbody><tr><td>RLHF (PPO)</td><td>是</td><td>是</td><td>是</td><td>低</td><td>4个模型</td></tr><tr><td>DPO</td><td>否</td><td>否</td><td>是</td><td>高</td><td>2个模型</td></tr><tr><td>IPO</td><td>否</td><td>否</td><td>是</td><td>高</td><td>2个模型</td></tr><tr><td>KTO</td><td>否</td><td>否</td><td>是</td><td>高</td><td>2个模型</td></tr><tr><td>ORPO</td><td>否</td><td>否</td><td>否</td><td>高</td><td>1个模型</td></tr><tr><td>SimPO</td><td>否</td><td>否</td><td>否</td><td>高</td><td>1个模型</td></tr></tbody></table>### 10.1 DPO vs PPO
+<p>DPO 简单稳定但离线；PPO 复杂不稳定但在线，能探索更多策略空间。实践中 DPO 因易用性成为首选，PPO 在需要在线探索的场景仍有价值。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">10.2 DPO vs ORPO</h4>
+<p>ORPO 进一步去掉了参考模型，将 SFT 和偏好对齐合并为一步，显存更省但理论优雅性略逊。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">10.3 DPO vs IPO</h4>
+<p>IPO（Identity Preference Optimization）将 DPO 的 sigmoid 损失替换为平方损失，解决 DPO 在数据噪声下的过拟合问题。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文</strong>：Rafailov et al., "Direct Preference Optimization", NeurIPS 2023</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>IPO</strong>：Azar et al., "A General Theoretical Paradigm to Understand Learning from Human Preferences", 2023</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>KTO</strong>：Ethayarajh et al., "KTO: Model Alignment as Prospect Theoretic Optimization", ICML 2024</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>ORPO</strong>：Hong et al., "ORPO: Monolithic Preference Optimization without Reference Model", 2024</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>SimPO</strong>：Meng et al., "SimPO: Simple Preference Optimization with a Reference-Free Reward", 2024</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DPO 代码</strong>：https://github.com/eric-mitchell/direct-preference-optimization</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>TRL 库</strong>：HuggingFace TRL 提供了 DPO 的完整实现</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>KL 散度约束</td><td>RLHF 目标中的正则项，约束策略不偏离参考模型</td></tr><tr><td>Bradley-Terry 模型</td><td>将人类偏好建模为 chosen 击败 rejected 的概率</td></tr><tr><td>闭式解 (Closed-form Solution)</td><td>证明 KL 约束下的最优策略有解析解</td></tr><tr><td>隐式奖励重构</td><td>从最优策略的闭式解反解出奖励函数</td></tr><tr><td>Sigmoid / Logsigmoid</td><td>偏好损失中的激活函数</td></tr><tr><td>最大似然估计</td><td>DPO 损失本质是偏好数据的负对数似然</td></tr><tr><td>梯度下降</td><td>DPO 用标准梯度下降优化，无需强化学习</td></tr></tbody></table>### 2.1 Bradley-Terry 模型详解
+<p>Bradley-Terry 模型是偏好建模的经典方法：给定两个选项 $y_w$（chosen）和 $y_l$（rejected），人类偏好 $y_w \succ y_l$ 的概率为：</p>
+<p>$$P(y_w \succ y_l \mid x) = \sigma(r(x, y_w) - r(x, y_l))$$</p>
+<p>其中 $r(x, y)$ 是奖励函数，$\sigma$ 是 sigmoid。直觉：chosen 的奖励比 rejected 高得越多，人类偏好 chosen 的概率越大。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 KL 约束下的最优策略</h4>
+<p>RLHF 的核心目标是：</p>
+<p>$$\max_\pi \mathbb{E}_{x \sim \mathcal{D}, y \sim \pi(\cdot \mid x)}[r(x, y)] - \beta D_{KL}(\pi(\cdot \mid x) \parallel \pi_{ref}(\cdot \mid x))$$</p>
+<p>这个目标有闭式解（通过变分法推导）：</p>
+<p>$$\pi^*(y \mid x) = \frac{1}{Z(x)} \pi_{ref}(y \mid x) \exp\left(\frac{r(x, y)}{\beta}\right)$$</p>
+<p>其中 $Z(x) = \sum_y \pi_{ref}(y \mid x) \exp(r(x,y)/\beta)$ 是归一化常数。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 RLHF 原始目标</h4>
+<p>$$\max_{\pi_\theta} \mathbb{E}_{x, y \sim \pi_\theta}[r(x, y)] - \beta D_{KL}(\pi_\theta \parallel \pi_{ref})$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 闭式解</h4>
+<p>通过变分法求解上述目标，最优策略为：</p>
+<p>$$\pi^*(y \mid x) = \frac{\pi_{ref}(y \mid x) \exp\left(\frac{r(x, y)}{\beta}\right)}{Z(x)}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 隐式奖励（关键推导）</h4>
+<p>从闭式解中反解奖励函数 $r(x, y)$：</p>
+<p>$$\frac{\pi^*(y \mid x)}{\pi_{ref}(y \mid x)} = \frac{\exp(r(x, y)/\beta)}{Z(x)}$$</p>
+<p>取对数：</p>
+<p>$$\log \frac{\pi^*(y \mid x)}{\pi_{ref}(y \mid x)} = \frac{r(x, y)}{\beta} - \log Z(x)$$</p>
+<p>解出 $r(x, y)$：</p>
+<p>$$\boxed{r(x, y) = \beta \log \frac{\pi^*(y \mid x)}{\pi_{ref}(y \mid x)} + \beta \log Z(x)}$$</p>
+<p>这就是<strong>隐式奖励</strong>——奖励函数可以用策略模型和参考模型的对数概率比来表达。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 代入 Bradley-Terry 模型</h4>
+<p>将隐式奖励代入偏好概率 $P(y_w \succ y_l) = \sigma(r(x, y_w) - r(x, y_l))$：</p>
+<p>$$r(x, y_w) - r(x, y_l) = \beta \log \frac{\pi^*(y_w \mid x)}{\pi_{ref}(y_w \mid x)} - \beta \log \frac{\pi^*(y_l \mid x)}{\pi_{ref}(y_l \mid x)}$$</p>
+<p>注意 $\beta \log Z(x)$ 项在差值中<strong>消去</strong>了！这是 DPO 的关键简化。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 DPO 损失函数</h4>
+<p>将 $\pi^*$ 替换为可训练的 $\pi_\theta$，偏好数据的负对数似然即为 DPO 损失：</p>
+<p>$$\boxed{\mathcal{L}_{DPO}(\theta) = -\mathbb{E}_{(x, y_w, y_l)} \left[ \log \sigma\left( \beta \log \frac{\pi_\theta(y_w \mid x)}{\pi_{ref}(y_w \mid x)} - \beta \log \frac{\pi_\theta(y_l \mid x)}{\pi_{ref}(y_l \mid x)} \right) \right]}$$</p>
+<p>其中：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$y_w$：chosen（被偏好的）答案。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$y_l$：rejected（被拒绝的）答案。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\pi_\theta$：可训练的策略模型。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\pi_{ref}$：冻结的参考模型（通常是 SFT 后的模型）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\sigma$：Sigmoid 函数。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\beta$：控制 KL 约束强度的超参数（通常 0.1~0.5）。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.6 DPO 的梯度</h4></p>
+<p>DPO 损失对 $\pi_\theta$ 的梯度为：</p>
+<p>$$\nabla_\theta \mathcal{L}_{DPO} = -\beta \mathbb{E}\left[ \sigma(\hat{r}_l - \hat{r}_w) \left[ \nabla_\theta \log \pi_\theta(y_w \mid x) - \nabla_\theta \log \pi_\theta(y_l \mid x) \right] \right]$$</p>
+<p>其中 $\hat{r} = \beta \log \frac{\pi_\theta}{\pi_{ref}}$ 是隐式奖励。直觉：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\sigma(\hat{r}_l - \hat{r}_w)$：当模型已经正确偏好 chosen 时，此项接近 0，梯度变小（不再需要学习）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">当模型错误偏好 rejected 时，此项接近 1，梯度增大（加大纠正力度）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">梯度方向：增加 $\log \pi_\theta(y_w)$，减少 $\log \pi_\theta(y_l)$。</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 数值计算</h4>
+<p>假设一个问题 $x$，chosen 答案 $y_w$ 和 rejected 答案 $y_l$。</p>
+<p><strong>初始状态</strong>（SFT 后，$\pi_\theta = \pi_{ref}$）：</p>
+<table><thead><tr><th>量</th><th>值</th></tr></thead><tbody><tr><td>$\log \pi_\theta(y_w \mid x)$</td><td>-2.0</td></tr><tr><td>$\log \pi_\theta(y_l \mid x)$</td><td>-3.0</td></tr><tr><td>$\log \pi_{ref}(y_w \mid x)$</td><td>-2.0</td></tr><tr><td>$\log \pi_{ref}(y_l \mid x)$</td><td>-3.0</td></tr></tbody></table>计算隐式奖励差：
+<p>$$\Delta = \beta\left[\log \frac{\pi_\theta(y_w)}{\pi_{ref}(y_w)} - \log \frac{\pi_\theta(y_l)}{\pi_{ref}(y_l)}\right]$$</p>
+<p>初始时 $\pi_\theta = \pi_{ref}$，所以对数比值为 0：</p>
+<p>$$\Delta = 0.1 \times [0 - 0] = 0$$</p>
+<p>DPO 损失：</p>
+<p>$$\mathcal{L} = -\log \sigma(0) = -\log(0.5) = 0.693$$</p>
+<p><strong>训练一步后</strong>（模型增加了 $y_w$ 的概率，降低了 $y_l$ 的概率）：</p>
+<table><thead><tr><th>量</th><th>值</th></tr></thead><tbody><tr><td>$\log \pi_\theta(y_w \mid x)$</td><td>-1.5（增加了）</td></tr><tr><td>$\log \pi_\theta(y_l \mid x)$</td><td>-3.5（降低了）</td></tr></tbody></table>$$\Delta = 0.1 \times [(-1.5 - (-2.0)) - (-3.5 - (-3.0))] = 0.1 \times [0.5 - (-0.5)] = 0.1 \times 1.0 = 0.1$$
+<p>DPO 损失：</p>
+<p>$$\mathcal{L} = -\log \sigma(0.1) = -\log(0.525) = 0.644$$</p>
+<p>损失从 0.693 降到 0.644，模型正在学习偏好 chosen。</p>
+<p><strong>训练多步后</strong>（$\Delta$ 进一步增大到 2.0）：</p>
+<p>$$\mathcal{L} = -\log \sigma(2.0) = -\log(0.881) = 0.127$$</p>
+<p>损失趋近于 0，模型已学会强烈偏好 chosen。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 $\beta$ 的影响</h4>
+<table><thead><tr><th>$\beta$</th><th>$\Delta=1.0$ 时的损失</th><th>效果</th></tr></thead><tbody><tr><td>0.01</td><td>$-\log\sigma(0.01) = 0.692$</td><td>约束极强，学习极慢</td></tr><tr><td>0.1</td><td>$-\log\sigma(0.1) = 0.644$</td><td>适中</td></tr><tr><td>0.5</td><td>$-\log\sigma(0.5) = 0.474$</td><td>约束较弱，学习较快</td></tr><tr><td>1.0</td><td>$-\log\sigma(1.0) = 0.313$</td><td>约束弱，可能偏离参考模型太远</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def get_sequence_logps(model, input_ids, attention_mask, labels):
+    &quot;&quot;&quot;
+    计算序列的对数概率 log P(y | x)。
+    input_ids: [batch, seq_len] 包含 prompt + response
+    labels: [batch, seq_len] response 部分标记为 token id，prompt 部分为 -100
+    &quot;&quot;&quot;
+    outputs = model(input_ids, attention_mask=attention_mask)
+    logits = outputs.logits  # [batch, seq_len, vocab_size]
+    
+    # 移位：预测第 t+1 个 token 用第 t 个位置的 logits
+    shift_logits = logits[:, :-1, :].contiguous()
+    shift_labels = labels[:, 1:].contiguous()
+    
+    # 计算每个 token 的 log P
+    log_probs = F.log_softmax(shift_logits, dim=-1)  # [batch, seq_len-1, vocab]
+    
+    # 提取 response token 的 log P（prompt 部分为 -100 被忽略）
+    mask = (shift_labels != -100)  # [batch, seq_len-1]
+    token_logps = torch.gather(
+        log_probs, 2, shift_labels.clamp(min=0).unsqueeze(-1)
+    ).squeeze(-1)  # [batch, seq_len-1]
+    
+    # 对 response 的所有 token log P 求和 = 序列 log P
+    sequence_logps = (token_logps * mask).sum(dim=-1)  # [batch]
+    return sequence_logps
+
+def dpo_loss(policy_chosen_logps,    # [batch] 策略模型对 chosen 的 log P
+             policy_rejected_logps,  # [batch] 策略模型对 rejected 的 log P
+             ref_chosen_logps,       # [batch] 参考模型对 chosen 的 log P
+             ref_rejected_logps,     # [batch] 参考模型对 rejected 的 log P
+             beta=0.1):
+    &quot;&quot;&quot;
+    DPO 损失函数。
+    &quot;&quot;&quot;
+    # 隐式奖励差值
+    pi_logratios = policy_chosen_logps - policy_rejected_logps
+    ref_logratios = ref_chosen_logps - ref_rejected_logps
+    
+    # 核心 DPO 公式：beta * (隐式奖励_chosen - 隐式奖励_rejected)
+    logits = beta * (pi_logratios - ref_logratios)
+    
+    # 负对数似然 = -log sigmoid(logits)
+    loss = -F.logsigmoid(logits).mean()
+    
+    # 可选：计算监控指标
+    with torch.no_grad():
+        chosen_rewards = beta * (policy_chosen_logps - ref_chosen_logps)
+        rejected_rewards = beta * (policy_rejected_logps - ref_rejected_logps)
+        reward_accuracy = (chosen_rewards &gt; rejected_rewards).float().mean()
+    
+    return loss, chosen_rewards, rejected_rewards, reward_accuracy
+
+# 完整训练步骤示例
+def train_dpo_step(policy_model, ref_model, batch, beta=0.1, optimizer=None):
+    &quot;&quot;&quot;
+    一个 DPO 训练步骤。
+    batch 包含: chosen_ids, chosen_mask, chosen_labels,
+                rejected_ids, rejected_mask, rejected_labels
+    &quot;&quot;&quot;
+    # 1. 策略模型前向（需要梯度）
+    policy_chosen_logps = get_sequence_logps(
+        policy_model, batch[&#x27;chosen_ids&#x27;], batch[&#x27;chosen_mask&#x27;], batch[&#x27;chosen_labels&#x27;]
+    )
+    policy_rejected_logps = get_sequence_logps(
+        policy_model, batch[&#x27;rejected_ids&#x27;], batch[&#x27;rejected_mask&#x27;], batch[&#x27;rejected_labels&#x27;]
+    )
+    
+    # 2. 参考模型前向（不需要梯度，模型冻结）
+    with torch.no_grad():
+        ref_chosen_logps = get_sequence_logps(
+            ref_model, batch[&#x27;chosen_ids&#x27;], batch[&#x27;chosen_mask&#x27;], batch[&#x27;chosen_labels&#x27;]
+        )
+        ref_rejected_logps = get_sequence_logps(
+            ref_model, batch[&#x27;rejected_ids&#x27;], batch[&#x27;rejected_mask&#x27;], batch[&#x27;rejected_labels&#x27;]
+        )
+    
+    # 3. 计算 DPO 损失
+    loss, chosen_rewards, rejected_rewards, accuracy = dpo_loss(
+        policy_chosen_logps, policy_rejected_logps,
+        ref_chosen_logps, ref_rejected_logps,
+        beta=beta
+    )
+    
+    # 4. 反向传播
+    if optimizer is not None:
+        loss.backward()
+        optimizer.step()
+        optimizer.zero_grad()
+    
+    return {
+        &#x27;loss&#x27;: loss.item(),
+        &#x27;chosen_reward&#x27;: chosen_rewards.mean().item(),
+        &#x27;rejected_reward&#x27;: rejected_rewards.mean().item(),
+        &#x27;accuracy&#x27;: accuracy.item()
+    }</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 代码逐行解释</h4>
+<p>1. <code>get_sequence_logps</code>：计算序列的对数概率 $\log P(y \mid x)$。关键步骤：<br>   - <code>shift_logits</code> 和 <code>shift_labels</code>：语言模型预测第 $t+1$ 个 token 用第 $t$ 个位置的 logits，需要移位对齐。<br>   - <code>F.log_softmax</code>：将 logits 转为 log 概率。<br>   - <code>torch.gather</code>：提取目标 token 的 log 概率。<br>   - <code>mask</code>：只对 response 部分的 token 求和，prompt 部分标记为 -100 被忽略。<br>2. <code>dpo_loss</code>：核心 DPO 公式。<code>pi_logratios - ref_logratios</code> 就是隐式奖励差，乘以 $\beta$ 后过 sigmoid 取负对数。<br>3. <code>train_dpo_step</code>：完整训练步骤。策略模型需要梯度，参考模型用 <code>torch.no_grad()</code> 冻结。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>参考模型必须冻结</strong>：$\pi_{ref}$ 的参数不更新，用 <code>torch.no_grad()</code> 包裹。实践中通常用 <code>ref_model.eval()</code> 确保不触发 dropout/batchnorm。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>显存管理</strong>：需要同时加载策略模型和参考模型。可用 <code>ref_model</code> 的量化版本（如 8-bit）节省显存，或用 LoRA 时参考模型即基座模型本身。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>log P 的计算精度</strong>：序列 log P 是多个 token log P 的求和，长序列容易数值下溢。确保用 <code>log_softmax</code> 而非 <code>softmax</code> 后取 log。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>prompt token 的处理</strong>：计算 $\log P(y \mid x)$ 时只对 response token 求和，prompt token 必须用 -100 mask 掉。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>$\beta$ 的选择</strong>：$\beta$ 越大，约束越弱，模型偏离参考模型越远（可能过拟合偏好数据）；$\beta$ 越小，约束越强，模型变化越小。常用范围 0.1~0.5。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>reward accuracy 监控</strong>：跟踪 <code>chosen_rewards > rejected_rewards</code> 的比例，如果不上升说明训练有问题。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.1 论文信息</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>标题</strong>：*Direct Preference Optimization: Your Language Model is Secretly a Reward Model*</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>作者</strong>：Rafailov, Sharma, Mitchell, Manning, Ermon, Finn（Stanford）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时间</strong>：2023 年 5 月（NeurIPS 2023）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.2 时代背景</h4>
+<p>2022 年 ChatGPT 的成功让 RLHF 成为对齐的标准方法，但 RLHF 的工程复杂度极高——需要训练奖励模型、实现 PPO、管理 4 个模型。许多团队难以复现。DPO 的出现如同一声惊雷：<strong>"你的语言模型本身就是一个奖励模型"</strong>——通过数学变换，奖励模型被"吸收"进策略模型，整个流程简化为标准监督学习。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.3 核心贡献</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">证明了 RLHF 目标有闭式解，可以反解出隐式奖励。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">将偏好对齐简化为二元分类损失，无需奖励模型和 PPO。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">实验证明 DPO 在多个基准上达到或超过 PPO，且训练更稳定、更高效。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 $\beta$ 的选择</h4>
+<table><thead><tr><th>$\beta$</th><th>效果</th><th>适用场景</th></tr></thead><tbody><tr><td>0.05~0.1</td><td>强约束，模型变化温和</td><td>高质量 SFT 模型，微调对齐</td></tr><tr><td>0.1~0.3</td><td>适中，常用默认值</td><td>通用场景</td></tr><tr><td>0.3~0.5</td><td>弱约束，模型变化大</td><td>需要大幅调整风格</td></tr></tbody></table>### 8.2 数据质量要求
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">DPO 对偏好数据质量敏感。chosen 和 rejected 的质量差异需要清晰。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">避免噪声数据（标注者不一致的偏好对）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">chosen 和 rejected 最好长度相近，否则模型可能只学到"长就是好"的捷径。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 训练策略</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>先 SFT 再 DPO</strong>：DPO 通常在 SFT 之后进行。DPO 的参考模型就是 SFT 后的模型。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>学习率</strong>：DPO 的学习率通常比 SFT 低一个数量级（如 5e-7 vs 2e-5）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>训练轮数</strong>：DPO 通常只需 1-3 个 epoch，过多会导致过拟合。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "DPO 不需要参考模型"</h4>
+<p><strong>错误</strong>。DPO 不需要<strong>训练</strong>奖励模型，但仍然需要<strong>参考模型</strong> $\pi_{ref}$ 来计算对数概率比。参考模型是冻结的 SFT 模型。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "DPO 总是比 PPO 好"</h4>
+<p><strong>不一定</strong>。DPO 是离线方法（使用固定数据集），PPO 是在线方法（实时采样）。在线方法可以利用模型当前状态生成新的训练数据，在某些场景下更灵活。DPO 在数据分布外的泛化上可能弱于 PPO。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "DPO 不会过拟合"</h4>
+<p><strong>错误</strong>。DPO 也会过拟合，尤其当 $\beta$ 较大或训练轮数过多时。模型可能学会只增加 chosen 的概率而不真正理解偏好。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 忽略长度偏差</h4>
+<p>如果 chosen 系统性地比 rejected 长，DPO 可能退化为"鼓励长回答"。需要确保数据中长度分布均衡，或加入长度惩罚。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>DPO Loss Preference Optimizer</h3>
+            <p class="description">DPO 直接优化策略模型对喜爱和拒绝回答的概率。调节新策略模型输出概率比，观察 DPO Loss 的变化。</p>
+
+            <div class="control-grid-2">
+                <div class="control-group">
+                    <label for="dpo-policy-w">策略对 Chosen 预测 log 概率: <span id="dpo-policy-w-val">-1.0</span></label>
+                    <input type="range" id="dpo-policy-w" min="-3.0" max="-0.2" step="0.1" value="-1.0">
+                </div>
+                <div class="control-group">
+                    <label for="dpo-policy-l">策略对 Rejected 预测 log 概率: <span id="dpo-policy-l-val">-2.0</span></label>
+                    <input type="range" id="dpo-policy-l" min="-3.0" max="-0.2" step="0.1" value="-2.0">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">
+                <div class="card math-block" style="background: rgba(255,255,255,0.01); text-align:center;">
+                    <h5>策略提升对比差 (Delta)</h5>
+                    <div id="dpo-delta-out" style="font-size:2rem; font-weight:bold; color:var(--accent);">0.0</div>
+                </div>
+                <div class="card math-block" style="background: rgba(255,94,98,0.08); text-align:center; border-color:var(--accent-pink);">
+                    <h5 style="color:#FF5E62;">DPO Loss 值</h5>
+                    <div id="dpo-loss-out" style="font-size:2rem; font-weight:bold; color:#FF5E62;">0.00</div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function runDpoSim() {
+                const w = parseFloat(document.getElementById('dpo-policy-w').value);
+                const l = parseFloat(document.getElementById('dpo-policy-l').value);
+                
+                document.getElementById('dpo-policy-w-val').textContent = w.toFixed(1);
+                document.getElementById('dpo-policy-l-val').textContent = l.toFixed(1);
+
+                // Fix reference model probabilities for visualization
+                const ref_w = -1.5;
+                const ref_l = -1.5;
+
+                const pi_ratio = w - l;
+                const ref_ratio = ref_w - ref_l; // = 0
+
+                const delta = pi_ratio - ref_ratio;
+                const beta = 0.5;
+
+                // Log sigmoid implementation
+                const logsig = -Math.log(1 / (1 + Math.exp(-beta * delta)));
+
+                document.getElementById('dpo-delta-out').textContent = delta.toFixed(2);
+                document.getElementById('dpo-loss-out').textContent = logsig.toFixed(4);
+            }
+
+            document.getElementById('dpo-policy-w').addEventListener('input', runDpoSim);
+            document.getElementById('dpo-policy-l').addEventListener('input', runDpoSim);
+            runDpoSim();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

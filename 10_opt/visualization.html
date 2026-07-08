@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>10 OPT (Training Instability at Scale) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>10 OPT (Training Instability at Scale)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>OPT（Open Pre-trained Transformer Language Models）是 Meta AI 在 2022 年发布的一系列开源大语言模型，参数规模从 125M 到 175B 不等。OPT 的核心贡献不在于架构创新——它基本复现了 GPT-3 的架构——而在于<strong>详细记录并分析了超大规模模型预训练过程中遇到的训练不稳定性问题</strong>，并提出了实用的工程解决方案。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 核心问题：训练不稳定性</h4>
+<p>当模型规模扩展到数十亿甚至千亿参数时，训练过程会出现一系列在小模型上从未见过的问题：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Loss Spike（损失突变）</strong>：训练损失突然急剧上升，有时能自行恢复，有时则永久性破坏模型。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>梯度爆炸</strong>：某些参数的梯度范数突然变得极大，导致一步更新就摧毁了数周的训练成果。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Adam 优化器状态腐化</strong>：二阶动量累积值被异常梯度污染，后续所有更新都受影响。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 OPT 的架构选择</h4>
+<table><thead><tr><th>特性</th><th>OPT 选择</th><th>原因</th></tr></thead><tbody><tr><td>LayerNorm 位置</td><td>Pre-LN</td><td>Post-LN 在深层网络中梯度不稳定</td></tr><tr><td>激活函数</td><td>ReLU</td><td>与 GPT-3 保持一致</td></tr><tr><td>位置编码</td><td>可学习绝对位置编码</td><td>简单且有效</td></tr><tr><td>初始化</td><td>缩放的正态分布</td><td>控制残差通道方差</td></tr></tbody></table>### 1.3 在 Transformer 发展史中的位置
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2020</strong>：GPT-3 发布，但 OpenAI 未公开训练细节，外界不知道 175B 模型的训练遇到了什么问题。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2022</strong>：OPT 发布，<strong>首次详细公开了百亿级模型训练中的不稳定性现象和解决方案</strong>，为后来的开源大模型（LLaMA 等）提供了宝贵的工程经验。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2023+</strong>：LLaMA 等模型在此基础上进一步改进，使用 RMSNorm、RoPE 等技术提升稳定性。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>梯度范数与梯度裁剪</td><td>理解如何限制梯度大小以防止参数更新爆炸</td></tr><tr><td>Adam 优化器的一阶/二阶动量</td><td>理解为什么二阶动量腐化会导致持续的训练不稳定</td></tr><tr><td>残差通道方差积累</td><td>理解深层 Transformer 中为什么需要残差权重缩放</td></tr><tr><td>LayerNorm 的前向/反向传播</td><td>理解 Pre-LN vs Post-LN 对梯度流的影响</td></tr></tbody></table>### 2.1 梯度裁剪的数学原理
+<p>设模型所有参数的梯度向量为 $\mathbf{g} \in \mathbb{R}^P$（$P$ 为参数总数），梯度范数为 $\|\mathbf{g}\|_2$。当 $\|\mathbf{g}\|_2$ 超过阈值 $\tau$ 时，将梯度等比缩放：</p>
+<p>$$\mathbf{g}_{\text{clipped}} = \min\left(1, \frac{\tau}{\|\mathbf{g}\|_2}\right) \cdot \mathbf{g}$$</p>
+<p>这保证了每步更新的梯度范数不超过 $\tau$，但保留了梯度的方向信息。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 Adam 优化器的分母问题</h4>
+<p>Adam 的参数更新公式为：</p>
+<p>$$\theta_t = \theta_{t-1} - \eta \cdot \frac{\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}$$</p>
+<p>其中 $\hat{v}_t$ 是二阶动量的偏差修正估计。问题在于：如果某些参数的梯度长期很小，$\hat{v}_t$ 会趋近于 0，此时分母 $\sqrt{\hat{v}_t} + \epsilon$ 极小。一旦出现一个异常大梯度，更新步长 $\eta / \sqrt{\hat{v}_t}$ 会变得极大，导致参数被"弹飞"。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 Pre-LN vs Post-LN 的梯度差异</h4>
+<p><strong>Post-LN</strong>（原始 Transformer）：<br>$$x_{l+1} = \text{LayerNorm}(x_l + \text{Attn}(x_l) + \text{FFN}(\cdot))$$</p>
+<p>在反向传播中，梯度需要经过 LayerNorm 的归一化操作，深层网络的梯度会逐渐衰减（梯度消失）。</p>
+<p><strong>Pre-LN</strong>（OPT 选择）：<br>$$x_{l+1} = x_l + \text{Attn}(\text{LayerNorm}(x_l)) + \text{FFN}(\text{LayerNorm}(x_l))$$</p>
+<p>残差通道是"干净"的（不经过 LayerNorm），梯度可以直接回传，但这也意味着残差通道的方差会随层数线性增长，需要通过初始化缩放来控制。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 梯度裁剪（Gradient Clipping by Norm）</h4>
+<p>设 $\mathbf{g}$ 为模型所有参数的总梯度向量，阈值为 $\tau$：</p>
+<p>$$\mathbf{g} \leftarrow \begin{cases} \mathbf{g} & \text{if } \|\mathbf{g}\| \leq \tau \\ \tau \frac{\mathbf{g}}{\|\mathbf{g}\|} & \text{if } \|\mathbf{g}\| > \tau \end{cases}$$</p>
+<p>等价写法（连续形式）：</p>
+<p>$$\mathbf{g}_{\text{clipped}} = \frac{\mathbf{g}}{\max\left(1, \frac{\|\mathbf{g}\|}{\tau}\right)}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 Adam 二阶动量重置</h4>
+<p>当检测到 Loss Spike 时，OPT 采用的策略是重置 Adam 的二阶动量状态：</p>
+<p>$$v_t \leftarrow \text{max}(v_t, v_{t-1})$$</p>
+<p>更激进的做法是直接清零：</p>
+<p>$$v_t \leftarrow 0, \quad m_t \leftarrow 0$$</p>
+<p>然后从更早的 checkpoint 恢复，用更小的学习率重新开始。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 残差权重缩放</h4>
+<p>为了控制 Pre-LN 架构中残差通道的方差增长，对第 $l$ 层的残差投影权重乘以缩放因子：</p>
+<p>$$W_l^{(\text{attn})} \leftarrow \frac{W_l^{(\text{attn})}}{\sqrt{2N}}$$</p>
+<p>$$W_l^{(\text{ffn})} \leftarrow \frac{W_l^{(\text{ffn})}}{\sqrt{2N}}$$</p>
+<p>其中 $N$ 是 Transformer 层数。这确保了经过 $N$ 层残差累加后，输出方差的量级保持在合理范围。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 Loss Spike 的数学描述</h4>
+<p>设第 $t$ 步的损失为 $L_t$。Loss Spike 定义为：</p>
+<p>$$\Delta L_t = L_t - L_{t-1} > \delta \quad (\delta \text{ 为阈值，如 } 2\sigma)$$</p>
+<p>其中 $\sigma$ 是近期损失波动的标准差。Spike 的典型特征：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">梯度范数 $\|\mathbf{g}_t\|$ 突然增大 $10\times$ 以上。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">某些层的激活值方差爆炸。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">Spike 后 Loss 可能恢复（V-shape）或永久不恢复（永久性损坏）。</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 梯度裁剪手算</h4>
+<p>假设模型有 3 个参数，当前梯度 $\mathbf{g} = [3.0, 4.0, 0.0]$，裁剪阈值 $\tau = 5.0$：</p>
+<p>1. 计算梯度范数：$\|\mathbf{g}\| = \sqrt{9 + 16 + 0} = 5.0$<br>2. $\|\mathbf{g}\| = 5.0 = \tau$，刚好等于阈值，不裁剪。<br>3. 如果 $\mathbf{g} = [6.0, 8.0, 0.0]$，则 $\|\mathbf{g}\| = 10.0 > 5.0$：<br>   - 缩放因子 $= 5.0 / 10.0 = 0.5$<br>   - 裁剪后 $\mathbf{g} = [3.0, 4.0, 0.0]$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 Adam 分母爆炸示例</h4>
+<p>假设某参数的梯度历史为 $[0.001, 0.001, 0.001, 0.001, 100.0]$：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">前 4 步：$v_5 \approx 10^{-6}$，$\sqrt{v_5} \approx 0.001$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">第 5 步梯度 $= 100$，更新步长 $= \eta \cdot 100 / 0.001 = 100000\eta$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">如果 $\eta = 10^{-4}$，则一步更新 $= 10$，参数被"弹飞"到完全错误的值。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 残差方差增长</h4>
+<p>假设每层残差贡献的方差为 $\sigma^2$，经过 $N$ 层后：</p>
+<p>$$\text{Var}(x_N) \approx N \cdot \sigma^2$$</p>
+<p>对于 $N = 96$ 层的模型，如果不做缩放，输出方差将是单层的 96 倍。通过乘以 $1/\sqrt{2N} = 1/\sqrt{192} \approx 0.072$，将每层贡献缩小到 $\sigma^2 / (2N)$，总方差 $\approx \sigma^2/2$，保持在合理范围。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn as nn
+
+# 1. 梯度裁剪（标准做法）
+optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
+# loss.backward()
+torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+# optimizer.step()
+
+# 2. 检测 Loss Spike 并重置 Adam 状态
+class StableTrainer:
+    def __init__(self, model, lr=1e-4, spike_threshold=2.0):
+        self.optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
+        self.loss_history = []
+        self.spike_threshold = spike_threshold
+        
+    def check_spike(self, loss):
+        self.loss_history.append(loss)
+        if len(self.loss_history) &lt; 10:
+            return False
+        recent = self.loss_history[-10:-1]
+        mean_loss = sum(recent) / len(recent)
+        std_loss = (sum((l - mean_loss)**2 for l in recent) / len(recent))**0.5
+        return loss &gt; mean_loss + self.spike_threshold * std_loss
+    
+    def reset_optimizer_state(self):
+        for group in self.optimizer.param_groups:
+            for p in group[&#x27;params&#x27;]:
+                if p.grad is None:
+                    continue
+                state = self.optimizer.state[p]
+                if &#x27;exp_avg&#x27; in state:
+                    state[&#x27;exp_avg&#x27;].zero_()
+                if &#x27;exp_avg_sq&#x27; in state:
+                    state[&#x27;exp_avg_sq&#x27;].zero_()
+    
+    def step(self, loss):
+        if self.check_spike(loss.item()):
+            print(f&quot;Loss Spike detected: {loss.item():.4f}&quot;)
+            self.reset_optimizer_state()
+            return False  # 跳过此步更新
+        return True
+
+# 3. Pre-LN 残差缩放初始化
+def init_residual_scaling(model, num_layers):
+    scale = (2 * num_layers) ** 0.5
+    for layer in model.layers:
+        # 缩放 attention output projection
+        if hasattr(layer, &#x27;attn&#x27;) and hasattr(layer.attn, &#x27;out_proj&#x27;):
+            nn.init.normal_(layer.attn.out_proj.weight, std=1.0/scale)
+        # 缩放 FFN output projection
+        if hasattr(layer, &#x27;ffn&#x27;) and hasattr(layer.ffn, &#x27;out_proj&#x27;):
+            nn.init.normal_(layer.ffn.out_proj.weight, std=1.0/scale)</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>梯度裁剪的位置</strong>：必须在 <code>loss.backward()</code> 之后、<code>optimizer.step()</code> 之前调用 <code>clip_grad_norm_</code>。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Loss Spike 检测</strong>：实际训练中通常用滑动窗口的均值 + N 倍标准差作为阈值，而不是固定值。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Adam 状态重置</strong>：重置 <code>exp_avg</code> 和 <code>exp_avg_sq</code> 等价于让优化器"忘记"过去的梯度历史，重新开始累积。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Checkpoint 恢复</strong>：当 Spike 无法自行恢复时，需要从更早的 checkpoint 恢复模型参数和优化器状态，并用更小的学习率重启。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Pre-LN 的残差缩放</strong>：这是 GPT-2 引入、OPT 沿用的技术。注意缩放只作用于残差路径上的投影矩阵，不影响 LayerNorm 内部的参数。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Loss Spike & Gradient Clip Simulator</h3>
+            <p class="description">在数百亿参数大模型训练中，常因数据异常导致梯度突变导致 Loss Spike。拖动滑块增加梯度值，测试梯度裁剪是如何保护模型参数不崩溃的。</p>
+
+            <div class="control-grid-2">
+                <div class="control-group">
+                    <label for="opt-grad">产生突变梯度 (Grad Norm): <span id="opt-grad-val">3.0</span></label>
+                    <input type="range" id="opt-grad" min="0.5" max="8.0" step="0.5" value="3">
+                </div>
+                <div class="control-group">
+                    <label for="opt-clip">梯度裁剪阈值 (Max Norm): <span id="opt-clip-val">2.0</span></label>
+                    <input type="range" id="opt-clip" min="0.5" max="4.0" step="0.5" value="2">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">
+                <div class="card math-block" style="background: rgba(255,94,98,0.02); text-align:center;">
+                    <h4 style="color:var(--accent-pink);">无裁剪时的参数更新步长</h4>
+                    <div id="opt-out-raw" style="font-size:2rem; font-weight:bold; margin-top:10px; color:var(--accent-pink);">...</div>
+                </div>
+                <div class="card math-block" style="background: rgba(16, 185, 129, 0.02); text-align:center;">
+                    <h4 style="color:var(--success);">裁剪后的安全参数更新步长</h4>
+                    <div id="opt-out-clipped" style="font-size:2rem; font-weight:bold; margin-top:10px; color:var(--success);">...</div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function runOptSim() {
+                const grad = parseFloat(document.getElementById('opt-grad').value);
+                const clip = parseFloat(document.getElementById('opt-clip').value);
+                
+                document.getElementById('opt-grad-val').textContent = grad.toFixed(1);
+                document.getElementById('opt-clip-val').textContent = clip.toFixed(1);
+
+                // Safe step comparison (assume learning rate = 0.5)
+                const lr = 0.5;
+                const rawStep = grad * lr;
+                
+                let clippedGrad = grad;
+                if (grad > clip) {
+                    clippedGrad = clip;
+                }
+                const clippedStep = clippedGrad * lr;
+
+                document.getElementById('opt-out-raw').textContent = rawStep.toFixed(2);
+                document.getElementById('opt-out-clipped').textContent = clippedStep.toFixed(2);
+            }
+
+            document.getElementById('opt-grad').addEventListener('input', runOptSim);
+            document.getElementById('opt-clip').addEventListener('input', runOptSim);
+            runOptSim();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

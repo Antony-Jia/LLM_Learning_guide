@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>25 PagedAttention (分页注意力) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>25 PagedAttention (分页注意力)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>在 LLM 推理服务中，<strong>KV Cache 的显存管理</strong>是影响吞吐量的核心问题。传统推理框架（如 HuggingFace Transformers、早期 FasterTransformer）为每个请求<strong>预分配一段连续的显存</strong>存放 KV Cache，其大小按"最大可能序列长度"分配。这种做法带来严重的显存浪费：</p>
+<p>1. <strong>内部碎片（Internal Fragmentation）</strong>：预分配按最大长度，但实际生成长度往往远短于最大值。例如最大设 2048，实际只生成 200，浪费 90%。<br>2. <strong>外部碎片（External Fragmentation）</strong>：不同请求的 KV Cache 大小不一，连续分配导致显存空间被切割成不连续碎片，虽有空闲但无法利用。</p>
+<p>vLLM 团队的实测表明，传统方式下 <strong>60%~80% 的显存被碎片浪费</strong>，真正用于 KV Cache 的有效显存仅占 20%~40%。这意味着 GPU 显存利用率极低，并发请求数受限，吞吐量上不去。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p><strong>PagedAttention</strong> 借鉴操作系统的<strong>虚拟内存分页（Paging）</strong>机制：</p>
+<p>> 将 KV Cache 划分为固定大小的<strong>物理块（Physical Blocks）</strong>，每个块存放 <code>block_size</code> 个 token 的 KV。逻辑上连续的序列，物理上由不连续的块组成，通过<strong>块表（Block Table）</strong>建立映射。</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>按需分配</strong>：每生成一个 token 才申请一个块的 KV 空间（或填满当前块后申请新块），不预分配最大长度。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>零碎片</strong>：固定块大小消除外部碎片；按需分配消除内部碎片（仅最后一个块可能有少量浪费，平均浪费 < block_size 个 token）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>物理共享</strong>：不同序列的公共前缀（如 system prompt）可指向同一物理块，实现显存级共享（Copy-on-Write）。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<p>PagedAttention 属于<strong>推理系统基础设施</strong>层面的创新，不改模型结构，只改显存管理：</p>
+<p><pre><code class="language-text">连续分配（浪费大） ──► PagedAttention（分页管理） ──► 前缀缓存/共享
+   早期框架              vLLM (2023)              进阶优化</code></pre></p>
+<p>它是 vLLM 成为最流行推理框架的核心技术，使 LLM 服务的吞吐量提升 2~4 倍。后续 SGLang、TensorRT-LLM 等框架也采纳了类似设计。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>原理</th><th>碎片</th><th>共享前缀</th><th>实现复杂度</th></tr></thead><tbody><tr><td>连续预分配</td><td>按最大长度分配</td><td>严重</td><td>不支持</td><td>低</td></tr><tr><td>动态连续分配</td><td>按需 realloc</td><td>外部碎片严重</td><td>不支持</td><td>中</td></tr><tr><td>PagedAttention</td><td>固定块分页</td><td>几乎为零</td><td>支持（COW）</td><td>高</td></tr><tr><td>RingAttention</td><td>跨 GPU 分片 KV</td><td>取决于实现</td><td>不支持</td><td>高</td></tr></tbody></table>### PagedAttention vs FlashAttention
+<p>两者正交且互补：FlashAttention 优化<strong>单次注意力的计算效率</strong>（减少 HBM 读写），PagedAttention 优化<strong>KV Cache 的显存管理</strong>（消除碎片）。vLLM 的 PagedAttention kernel 本身就融合了 FlashAttention 的分块计算思想，在非连续内存上实现高效注意力。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">PagedAttention vs KV Cache 量化</h4>
+<p>KV Cache 量化（如 INT8）压缩每个 KV 向量的字节，PagedAttention 优化分配策略。两者可叠加：分页管理 + 量化存储，进一步压缩显存。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原论文</strong>：Kwon et al. (2023). *Efficient Memory Management for Large Language Model Serving with PagedAttention*. SOSP 2023. arXiv:2309.06180.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>vLLM 项目</strong>：https://github.com/vllm-project/vllm</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>vLLM 文档</strong>：PagedAttention 设计文档和 blog 讲解。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>FlashAttention</strong>：Dao et al. (2022). arXiv:2205.14135.（PagedAttention kernel 的计算基础）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Continuous Batching</strong>：OSDI 2022, Orca: *A Distributed Serving System for Transformer-Based Generative Applications*.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>SGLang</strong>：https://github.com/sgl-project/sglang（受 vLLM 启发的进阶推理框架，支持 RadixAttention 前缀树缓存）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Triton kernel</strong>：vLLM 的 PagedAttention kernel 用 Triton 编写，可读性高，推荐阅读源码 <code>vllm/attention/ops/paged_attn.py</code>。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Prefix Caching</strong>：vLLM 0.4+ 的 <code>--enable-prefix-caching</code> 功能，对 RAG 和多轮对话场景有显著加速。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>虚拟/物理地址映射</td><td>在逻辑 token 索引与不连续物理显存块间建立查找表</td></tr><tr><td>整除与取模</td><td>由逻辑 token 索引计算所属块号和块内偏移</td></tr><tr><td>分块矩阵乘法</td><td>理解注意力计算如何跨不连续物理块进行</td></tr><tr><td>显存利用率分析</td><td>量化碎片浪费与分页后的有效利用率</td></tr><tr><td>Copy-on-Write (COW)</td><td>理解前缀共享时的写时复制机制</td></tr></tbody></table>### 2.1 虚拟/物理地址映射
+<p>类比 OS 虚拟内存：进程看到连续虚拟地址，实际映射到不连续物理页帧。PagedAttention 中：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>逻辑地址</strong> = token 在序列中的位置索引 $i$（0, 1, 2, ...）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>物理地址</strong> = KV 向量在 GPU 显存中的实际存储位置。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>块表</strong> = 逻辑块号 → 物理块号的映射数组，类比页表。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 整除与取模</h4></p>
+<p>给定逻辑 token 索引 $i$ 和块大小 $B$：<br>$$\text{逻辑块号} = \left\lfloor \frac{i}{B} \right\rfloor, \quad \text{块内偏移} = i \bmod B$$</p>
+<p>通过块表查得逻辑块号对应的物理块号 $p$，则物理地址：<br>$$\text{物理地址} = \text{BlockPoolBase}[p] + \text{offset} \times \text{stride}$$</p>
+<p>其中 stride 是单个 token KV 向量的字节跨度。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 显存利用率分析</h4>
+<p>传统连续分配（按最大长度 $L_{\max}$ 预分配）的有效利用率：<br>$$\eta_{\text{traditional}} = \frac{\sum_j L_j}{N \times L_{\max}}$$<br>其中 $L_j$ 为第 $j$ 个请求的实际长度，$N$ 为请求数。当 $L_j \ll L_{\max}$ 时 $\eta$ 很低。</p>
+<p>PagedAttention 的有效利用率：<br>$$\eta_{\text{paged}} = \frac{\sum_j L_j}{\sum_j \lceil L_j / B \rceil \times B} \approx 1 - \frac{N \times (B-1)/2}{\sum_j L_j}$$</p>
+<p>仅最后一个块可能有未用空间，平均浪费约 $B/2$ 个 token 每请求。当 $L_j \gg B$ 时 $\eta \approx 1$。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 块表与地址映射</h4>
+<p>设块大小为 $B$（如 16），序列的第 $i$ 个 token（$0 \le i < S$）：</p>
+<p>$$\text{logical\_block}(i) = \left\lfloor \frac{i}{B} \right\rfloor$$</p>
+<p>$$\text{block\_offset}(i) = i \bmod B$$</p>
+<p>$$\text{physical\_block} = \text{BlockTable}\left[\text{logical\_block}(i)\right]$$</p>
+<p>$$\mathbf{K}_{\text{addr}}(i) = \text{BlockPool}\left[\text{physical\_block}\right]\left[\text{block\_offset}(i)\right]$$</p>
+<p>同理可得 $\mathbf{V}_{\text{addr}}(i)$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 分页注意力计算</h4>
+<p>标准注意力的 Key、Value 来自连续内存：<br>$$\text{Attn}(Q_i) = \text{softmax}\left(\frac{Q_i \cdot K_{0:S}^T}{\sqrt{d_k}}\right) V_{0:S}$$</p>
+<p>PagedAttention 中 $K_{0:S}$ 和 $V_{0:S}$ 散布在多个不连续物理块中。计算时需遍历块表，逐块加载 KV：</p>
+<p>$$\text{Attn}(Q_i) = \text{softmax}\left(\frac{Q_i \cdot \left[\bigcup_{b} K_{\text{BlockTable}[b]}\right]^T}{\sqrt{d_k}}\right) \left[\bigcup_{b} V_{\text{BlockTable}[b]}\right]$$</p>
+<p>其中 $b$ 遍历 $0$ 到 $\lceil S/B \rceil - 1$ 的所有逻辑块号，$K_{\text{BlockTable}[b]}$ 是物理块 $\text{BlockTable}[b]$ 中的 $B$ 个 Key 向量。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 块的按需分配</h4>
+<p>序列生成过程中，当前块已满时才申请新块：<br>$$\text{num\_blocks}(S) = \left\lceil \frac{S}{B} \right\rceil$$</p>
+<p>每生成一个 token：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">若 $S \bmod B \ne 0$：写入当前块的下一个 slot，无需新块。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">若 $S \bmod B = 0$：当前块已满，从空闲块池申请新块，更新块表。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 前缀共享与 Copy-on-Write</h4></p>
+<p>多个序列共享相同前缀（如相同 system prompt）时，它们的块表前几项指向<strong>同一物理块</strong>：</p>
+<p>$$\text{BlockTable}_A[0:p] = \text{BlockTable}_B[0:p] = \text{shared\_blocks}$$</p>
+<p>当某序列需要在前缀后写入不同内容时，触发 <strong>Copy-on-Write</strong>：复制该物理块到新块，修改块表指向新块，原块引用计数减 1。这避免了修改共享块影响其他序列。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 显存节省量化</h4>
+<p>设 $N$ 个请求，每个共享长度 $P$ 的前缀，各自生成 $G_j$ 个独立 token。</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>无共享</strong>：总 KV 显存 $\propto \sum_j (P + G_j)$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>有共享</strong>：总 KV 显存 $\propto P + \sum_j G_j$。</li></ul>
+当 $P \gg G_j$ 时（如长 system prompt + 短回答），节省接近 $N$ 倍。
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 基本分页映射</h4>
+<p>设 <code>block_size = 4</code>，某序列已生成 10 个 token。</p>
+<p>逻辑块划分：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">token 0~3 → 逻辑块 0</li><li style="margin-bottom: 5px; color: var(--text-secondary);">token 4~7 → 逻辑块 1</li><li style="margin-bottom: 5px; color: var(--text-secondary);">token 8~9 → 逻辑块 2（未满，仅 2 个 token）</li></ul><br>块表（假设物理块池中分配到的块号为 <code>[7, 3, 12]</code>）：</p>
+<table><thead><tr><th>逻辑块号</th><th>物理块号</th></tr></thead><tbody><tr><td>0</td><td>7</td></tr><tr><td>1</td><td>3</td></tr><tr><td>2</td><td>12</td></tr></tbody></table>查 token 5 的 KV：
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{logical\_block} = \lfloor 5/4 \rfloor = 1$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{offset} = 5 \bmod 4 = 1$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{physical\_block} = \text{BlockTable}[1] = 3$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\mathbf{K}(5) = \text{BlockPool}[3][1]$</li></ul>
+查 token 9：
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{logical\_block} = \lfloor 9/4 \rfloor = 2$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{offset} = 9 \bmod 4 = 1$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{physical\_block} = 12$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\mathbf{K}(9) = \text{BlockPool}[12][1]$</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 注意力计算跨块</h4>
+<p>计算 token 9 对 token 0~9 的注意力，需加载：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">物理块 7 的 4 个 Key（token 0~3）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">物理块 3 的 4 个 Key（token 4~7）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">物理块 12 的 2 个 Key（token 8~9）</li></ul><br>这 10 个 Key 物理上分散在 3 个块中，注意力 kernel 需按块表逐块加载并拼接（逻辑上）后做点积。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 前缀共享示例</h4>
+<p>两个请求 A 和 B 共享 8 个 token 的 system prompt（<code>block_size=4</code>，占 2 个块）。</p>
+<table><thead><tr><th>请求</th><th>块表</th></tr></thead><tbody><tr><td>A</td><td>[5, 8, 10, ...]</td></tr><tr><td>B</td><td>[5, 8, 15, ...]</td></tr></tbody></table>块 5 和 8 被共享（物理块 5、8 各存 4 个 token 的 KV）。A 的第 3 个逻辑块指向物理块 10，B 指向 15——各自独立。物理块 5、8 只存一份，节省 1 倍前缀显存。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.4 显存利用率对比</h4>
+<p>设 10 个请求，最大长度 2048，实际平均生成 200 token，<code>block_size = 16</code>。</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>传统</strong>：预分配 $10 \times 2048 = 20480$ token 的 KV 空间，实际用 $10 \times 200 = 2000$，利用率 $2000/20480 \approx 9.8\%$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>PagedAttention</strong>：分配 $\lceil 200/16 \rceil = 13$ 块/请求，$10 \times 13 \times 16 = 2080$ token 空间，利用率 $2000/2080 \approx 96\%$。</li></ul>
+利用率提升约 10 倍，可支持约 10 倍并发请求。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p>PagedAttention 的核心是<strong>自定义 CUDA/Triton kernel</strong> 实现非连续内存的注意力计算。以下用 Python 模拟逻辑结构：</p>
+<p><pre><code class="language-python">import torch
+import torch.nn as nn
+import math
+
+class BlockTableManager:
+    &quot;&quot;&quot;管理逻辑块到物理块的映射（模拟 vLLM 的 block table）。&quot;&quot;&quot;
+    def __init__(self, block_size: int, num_blocks: int, head_dim: int, num_kv_heads: int):
+        self.block_size = block_size
+        self.num_blocks = num_blocks
+        # 物理块池：预分配所有块的显存 [num_blocks, block_size, num_kv_heads, head_dim]
+        self.block_pool_k = torch.zeros(
+            num_blocks, block_size, num_kv_heads, head_dim
+        )
+        self.block_pool_v = torch.zeros(
+            num_blocks, block_size, num_kv_heads, head_dim
+        )
+        self.free_blocks = list(range(num_blocks))  # 空闲块栈
+        self.block_tables = {}  # seq_id -&gt; [physical_block_numbers]
+        self.block_refcounts = {}  # physical_block -&gt; 引用计数（用于共享）
+
+    def allocate_sequence(self, seq_id: int):
+        &quot;&quot;&quot;为新序列分配第一个块。&quot;&quot;&quot;
+        phys = self.free_blocks.pop()
+        self.block_tables[seq_id] = [phys]
+        self.block_refcounts[phys] = 1
+
+    def append_token(self, seq_id: int, token_idx: int, k_vec, v_vec):
+        &quot;&quot;&quot;向序列追加一个 token 的 KV，按需申请新块。&quot;&quot;&quot;
+        logical_block = token_idx // self.block_size
+        offset = token_idx % self.block_size
+        table = self.block_tables[seq_id]
+
+        # 当前块已满，申请新块
+        if logical_block &gt;= len(table):
+            phys = self.free_blocks.pop()
+            table.append(phys)
+            self.block_refcounts[phys] = 1
+
+        phys_block = table[logical_block]
+        self.block_pool_k[phys_block, offset] = k_vec
+        self.block_pool_v[phys_block, offset] = v_vec
+
+    def get_kv(self, seq_id: int, token_idx: int):
+        &quot;&quot;&quot;根据逻辑 token 索引取出 KV 向量。&quot;&quot;&quot;
+        logical_block = token_idx // self.block_size
+        offset = token_idx % self.block_size
+        phys_block = self.block_tables[seq_id][logical_block]
+        k = self.block_pool_k[phys_block, offset]
+        v = self.block_pool_v[phys_block, offset]
+        return k, v
+
+    def get_all_kv(self, seq_id: int, seq_len: int):
+        &quot;&quot;&quot;取出序列所有 token 的 KV（逻辑拼接不连续物理块）。&quot;&quot;&quot;
+        num_logical_blocks = (seq_len + self.block_size - 1) // self.block_size
+        table = self.block_tables[seq_id]
+        k_list, v_list = [], []
+        for b in range(num_logical_blocks):
+            phys = table[b]
+            # 该块有效 token 数（最后一块可能未满）
+            valid = min(self.block_size, seq_len - b * self.block_size)
+            k_list.append(self.block_pool_k[phys, :valid])
+            v_list.append(self.block_pool_v[phys, :valid])
+        return torch.cat(k_list, dim=0), torch.cat(v_list, dim=0)
+
+
+def paged_attention(q_vec, block_manager: BlockTableManager, seq_id: int, seq_len: int, num_kv_heads: int, head_dim: int):
+    &quot;&quot;&quot;
+    简化版 PagedAttention：从非连续块中加载 KV 计算注意力。
+    实际实现用 Triton/CUDA kernel 在 GPU 上高效完成。
+    q_vec: [num_kv_heads, head_dim]（单 token 的 Query，已 repeat 为 kv_heads 数）
+    &quot;&quot;&quot;
+    k_all, v_all = block_manager.get_all_kv(seq_id, seq_len)
+    # k_all, v_all: [seq_len, num_kv_heads, head_dim]
+
+    # 转置便于批矩阵乘
+    k_all = k_all.transpose(0, 1)  # [num_kv_heads, seq_len, head_dim]
+    v_all = v_all.transpose(0, 1)
+    # q_vec: [num_kv_heads, head_dim] -&gt; [num_kv_heads, 1, head_dim]
+    q_vec = q_vec.unsqueeze(1)
+
+    # 注意力分数
+    scores = torch.bmm(q_vec, k_all.transpose(1, 2)) / math.sqrt(head_dim)
+    # scores: [num_kv_heads, 1, seq_len]
+    weights = torch.softmax(scores, dim=-1)
+    output = torch.bmm(weights, v_all)  # [num_kv_heads, 1, head_dim]
+    return output.squeeze(1)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">逐行解释要点</h4>
+<p>1. <strong><code>block_pool_k/v</code></strong>：预分配的物理块池，形状 <code>[num_blocks, block_size, num_kv_heads, head_dim]</code>。所有序列的 KV 都存在这个池中，通过块表索引。<br>2. <strong><code>free_blocks</code></strong>：空闲块栈，模拟 OS 的空闲页帧管理。分配时 pop，释放时 push。<br>3. <strong><code>append_token</code></strong>：每追加一个 token，检查当前块是否已满，满了才申请新块——这是按需分配的核心。<br>4. <strong><code>get_all_kv</code></strong>：遍历块表，逐块取出有效 KV 并逻辑拼接。实际 GPU 实现中这一步在 kernel 内完成，避免显式拼接。<br>5. <strong><code>paged_attention</code></strong>：用拼接后的 KV 做标准注意力。真实实现中，Triton kernel 直接按块表间接寻址，无需拼接。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.1 块表的数据结构</h4>
+<p>vLLM 中块表存储为 GPU 上的张量 <code>[num_seqs, max_num_blocks]</code>，每个序列一行。注意力 kernel 通过 <code>block_table[seq_id][logical_block]</code> 间接寻址物理块。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.2 block_size 的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>太小</strong>（如 1）：块表很大，间接寻址开销高，kernel 效率低。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>太大</strong>（如 256）：内部碎片回升（最后一块浪费多），且块内并行度高但灵活性下降。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>vLLM 默认</strong>：<code>block_size = 16</code>（GPU）或 <code>8</code>（CPU），是经验最优值。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.3 CUDA/Triton kernel 的间接寻址</h4>
+<p>PagedAttention 的 kernel 与标准 FlashAttention 的关键区别：标准 FlashAttention 假设 KV 在连续内存中，可以用指针偏移顺序访问；PagedAttention 需要在 kernel 内部根据块表做<strong>间接寻址（indirect addressing）</strong>——每次加载一个块前先查块表得到物理地址。这增加了少量地址计算开销，但换来显存利用率的巨大提升。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.4 Copy-on-Write 的触发</h4>
+<p>当 Beam Search 或并行采样产生分支时，共享前缀的块被多个序列引用。一旦某序列需要修改共享块中的 KV（实际上 KV 是只写一次的，不会修改已生成的 token），才触发复制。实际上 KV Cache 是追加式的，已有 token 的 KV 不变，因此 COW 主要用于"逻辑分支"时复制块表引用而非物理块。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.5 Prefix Caching</h4>
+<p>vLLM 的进阶功能：识别不同请求的公共前缀，直接复用已计算的 KV 块，跳过这些 token 的 prefill 计算。这对多轮对话（共享历史）或相同 system prompt 的批量请求有巨大加速。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文</strong>：Kwon, W., Li, Z., Zhuang, S., Sheng, Y., Zheng, L., Yu, C.H., Gonzalez, J., Zhang, H., & Stoica, I. (2023). *Efficient Memory Management for Large Language Model Serving with PagedAttention*. SOSP 2023.（UC Berkeley, vLLM 团队）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时代背景</strong>：2023 年初，LLM 服务成本高昂。早期推理框架显存利用率极低（<40%），并发能力差。Berkeley 的 SkyPilot 团队在部署 LLM 时发现显存碎片是瓶颈，灵感来自 OS 虚拟内存。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>核心动机</strong>：把 OS 成熟的虚拟内存分页机制应用到 KV Cache 管理，消除碎片，提升显存利用率，从而提高并发吞吐。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>影响</strong>：PagedAttention 使 vLLM 的吞吐量比 HuggingFace Transformers 高 2~24 倍（视场景），vLLM 迅速成为最流行的开源 LLM 推理框架。SOSP 2023 收录，标志 AI 系统研究的主流化。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 block_size 的调优</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">GPU 上 16 通常是最佳，兼顾碎片率和 kernel 效率。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">某些场景（极短序列）可用 8；极长序列可试 32。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">vLLM 支持配置 <code>--block-size</code>，但一般无需修改默认值。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.2 显存分配比例</h4>
+<p>vLLM 将 GPU 显存分为三部分：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">模型权重（固定）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">激活值（临时，约 10%~20%）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">KV Cache 块池（剩余，越大并发越多）</li></ul><br>通过 <code>--gpu-memory-utilization</code>（默认 0.9）控制 KV Cache 池大小。设太高可能 OOM，太低浪费并发能力。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 与 Continuous Batching 的配合</h4>
+<p>PagedAttention 与 <strong>Continuous Batching（动态批处理）</strong> 天然适配：新请求随时加入（分配新块表），完成的请求随时释放块。这比传统 static batching（等一批齐再处理）灵活得多，GPU 利用率高。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.4 Prefix Caching 的使用</h4>
+<p>对于多轮对话或 RAG 场景（大量请求共享相同前缀），开启 prefix caching 可显著减少 prefill 计算量。vLLM 通过 <code>--enable-prefix-caching</code> 开启。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "PagedAttention 改变了注意力计算"</h4>
+<p><strong>错误</strong>。PagedAttention 只改变 KV Cache 的<strong>存储和管理方式</strong>，注意力数学公式完全不变。它是一个"存储层"优化，对模型语义透明。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "块越小越好，因为碎片更少"</h4>
+<p><strong>不完全</strong>。块越小，块表越大，kernel 的间接寻址开销越高，且块内并行度降低。存在一个 sweet spot（通常 16），过小反而降低性能。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "PagedAttention 对单请求也加速"</h4>
+<p><strong>有限</strong>。单请求时，PagedAttention 的主要收益是"按需分配"而非"预分配最大长度"，节省显存可支持更长序列。但单请求的注意力计算速度变化不大（间接寻址有少量开销）。其核心收益在<strong>多请求并发</strong>场景。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 忽略块表的 GPU 存储</h4>
+<p>块表必须存在 GPU 上（作为张量），否则每次注意力计算都要 CPU→GPU 传块表，成为瓶颈。初学者易把块表存在 CPU dict 中，导致性能崩溃。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.5 "物理块共享就是直接共享内存指针"</h4>
+<p>需注意引用计数和 COW。若简单共享指针而不管理引用，一个序列释放块时可能影响其他仍在使用该块的序列。vLLM 用引用计数管理共享块的生命周期。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Virtual Page Block Table Allocator</h3>
+            <p class="description">模拟 vLLM 分页存储 KV 缓存。点击“生成下一个字”分配 Token，观察物理显存块的动态非连续映射与分配过程。</p>
+
+            <div style="display:flex; gap:10px; margin-bottom:20px;">
+                <button class="btn" id="pa-alloc-btn">生成下一个字 (Allocate Token)</button>
+                <button class="btn btn-secondary" id="pa-reset-btn">清空释放</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;">
+                <div class="card" style="background:rgba(255,255,255,0.015);">
+                    <h5>块表映射关系 (Block Table):</h5>
+                    <div id="pa-table-list" style="font-family:monospace; font-size:0.85rem; line-height:1.8;"></div>
+                </div>
+                <div class="card" style="background:rgba(255,255,255,0.015);">
+                    <h5>物理内存页面状态:</h5>
+                    <div id="pa-mem-grid" style="display:grid; grid-template-columns: repeat(4, 1fr); gap:6px;"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let tokensGenerated = 0;
+            const blockSize = 4;
+            const totalPhysBlocks = 8;
+            
+            // Randomly pre-assigned physical blocks array
+            const assignedPhys = [5, 2, 7, 1, 6, 0, 4, 3];
+
+            function renderPa() {
+                // Table render
+                const tableList = document.getElementById('pa-table-list');
+                tableList.innerHTML = '';
+                const numLogicalBlocks = Math.ceil(tokensGenerated / blockSize);
+                
+                for(let i=0; i<numLogicalBlocks; i++) {
+                    const phys = assignedPhys[i];
+                    tableList.innerHTML += `逻辑块 ${i} ──▶ 物理页面号 <strong>${phys}</strong><br>`;
+                }
+                tableList.innerHTML += `<br>生成 Token 数量: <strong>${tokensGenerated}</strong>`;
+
+                // Mem render
+                const grid = document.getElementById('pa-mem-grid');
+                grid.innerHTML = '';
+                for(let i=0; i<totalPhysBlocks; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'matrix-cell';
+                    
+                    const isAllocated = assignedPhys.slice(0, numLogicalBlocks).includes(i);
+                    if(isAllocated) {
+                        cell.style.borderColor = 'var(--success)';
+                        cell.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                        
+                        // calc offset count in this block
+                        const activeBlockIdx = assignedPhys.indexOf(i);
+                        let count = blockSize;
+                        if (activeBlockIdx === numLogicalBlocks - 1) {
+                            count = tokensGenerated % blockSize;
+                            if (count === 0) count = blockSize;
+                        }
+                        
+                        cell.innerHTML = `<strong>Page ${i}</strong><br><span style="font-size:0.65rem; color:var(--success)">已用: ${count}/4</span>`;
+                    } else {
+                        cell.innerHTML = `<span>Page ${i}</span><br><span style="font-size:0.65rem; color:var(--text-muted)">空闲</span>`;
+                    }
+                    grid.appendChild(cell);
+                }
+            }
+
+            document.getElementById('pa-alloc-btn').addEventListener('click', () => {
+                if (tokensGenerated >= blockSize * totalPhysBlocks) {
+                    alert("物理内存页面已满！");
+                    return;
+                }
+                tokensGenerated++;
+                renderPa();
+            });
+
+            document.getElementById('pa-reset-btn').addEventListener('click', () => {
+                tokensGenerated = 0;
+                renderPa();
+            });
+
+            renderPa();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

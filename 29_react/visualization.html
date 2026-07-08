@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>29 ReAct - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>29 ReAct</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p><code>ReAct</code>（Reasoning and Acting）是一种将大语言模型的<strong>推理</strong>（Reasoning）与<strong>行动</strong>（Acting）交织在一起的智能体框架。它促使模型生成"思考 → 动作 → 观察"（Thought-Action-Observation）的循环链条：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Thought（思考）</strong>：模型进行推理，决定下一步该做什么。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Action（动作）</strong>：模型输出一个外部工具调用（如搜索、计算器、数据库查询）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Observation（观察）</strong>：外部环境执行动作后返回的结果，被追加到上下文中。</li></ul>
+这个循环反复进行，直到模型认为已收集足够信息，输出最终答案。ReAct 打通了"模型内部推理"与"外部世界交互"的闭环，是 LLM Agent 范式的奠基之作。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>CoT 让模型在内部进行推理，但模型的知识是静态的、有截止日期的，且无法进行精确计算或获取实时信息。例如：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">"今天北京的天气如何？"——模型不知道"今天"是哪天。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">"123 × 456 等于多少？"——大模型在精确算术上容易出错。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">"苹果公司最新的财报数据？"——模型训练数据中没有最新信息。</li></ul>
+ReAct 的动机是：<strong>让模型在推理过程中能够调用外部工具，将外部信息纳入推理链，从而弥补模型知识的不足。</strong>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p>ReAct 将推理和行动视为互补的两种能力：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>推理（Reasoning）</strong>：帮助模型制定计划、追踪进度、处理错误。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>行动（Acting）</strong>：让模型与外部环境交互，获取信息、执行操作。</li></ul>
+二者交替进行：推理指导行动，行动的观察反馈给推理，形成闭环。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">2022 年 10 月，Yao 等人发表《ReAct: Synergizing Reasoning and Acting in Language Models》。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">ReAct 是 LLM Agent 浪潮的起点：后续的 AutoGPT、BabyAGI、LangChain、OpenAI Function Calling 都受其启发。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">在现代大模型中，ReAct 的思想被内化为"工具调用"（tool use / function calling）能力，模型被训练为能直接输出结构化的工具调用格式。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>推理</th><th>工具调用</th><th>外部信息</th><th>可解释性</th><th>典型场景</th></tr></thead><tbody><tr><td>直接回答</td><td>无</td><td>无</td><td>无</td><td>低</td><td>简单问答</td></tr><tr><td>CoT</td><td>有</td><td>无</td><td>无</td><td>中</td><td>多步推理</td></tr><tr><td>ReAct</td><td>有</td><td>有</td><td>有</td><td>高</td><td>需要外部信息的推理</td></tr><tr><td>Toolformer</td><td>隐式</td><td>有</td><td>有</td><td>中</td><td>工具调用（训练内化）</td></tr><tr><td>Function Calling</td><td>无显式</td><td>有</td><td>有</td><td>低</td><td>结构化工具调用</td></tr><tr><td>AutoGPT</td><td>有</td><td>有</td><td>有</td><td>中</td><td>自主任务执行</td></tr></tbody></table>### 10.1 ReAct vs CoT
+<p>CoT 完全在模型内部推理，无法获取外部信息；ReAct 在推理过程中插入工具调用，将外部观察纳入上下文。ReAct 适合需要实时信息或精确计算的任务，CoT 适合纯知识推理。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">10.2 ReAct vs Toolformer</h4>
+<p>Toolformer 在训练阶段就让模型学会何时、如何调用工具，工具调用能力被内化到模型参数中；ReAct 通过 prompt 引导工具调用，不需要训练但依赖模型的指令遵循能力。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">10.3 ReAct vs Function Calling</h4>
+<p>现代 Function Calling（如 OpenAI 的工具调用接口）将工具调用结构化为 JSON 输出，更可靠但不包含显式推理步骤。ReAct 的 Thought 步骤提供了更好的可解释性。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文</strong>：Yao et al., "ReAct: Synergizing Reasoning and Acting in Language Models", ICLR 2023</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Toolformer</strong>：Schick et al., "Toolformer: Language Models Can Teach Themselves to Use Tools", NeurIPS 2023</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>WebGPT</strong>：Nakano et al., "WebGPT: Browser-assisted question-answering with human feedback", 2021</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>AutoGPT</strong>：Significant Gravitas, "AutoGPT", 2023（开源项目）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>LangChain</strong>：https://langchain.com（ReAct 的工程化实现）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Agent 综述</strong>："A Survey on Large Language Model based Autonomous Agents", 2023</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>外部状态转移</td><td>模型决策动作后，环境返回新状态，改变后续生成的条件概率分布</td></tr><tr><td>条件概率与上下文增长</td><td>每次观察 $o_t$ 被追加到上下文，改变后续 token 的条件概率</td></tr><tr><td>马尔可夫决策过程 (MDP)</td><td>ReAct 循环可形式化为 MDP：状态→动作→奖励→新状态</td></tr><tr><td>自回归生成与外部注入</td><td>生成过程中插入外部 token（观察），而非由模型自身生成</td></tr><tr><td>序列拼接与注意力</td><td>观察 token 与推理 token 拼接后统一参与 attention 计算</td></tr></tbody></table>### 2.1 马尔可夫决策过程视角
+<p>ReAct 可形式化为一个 MDP $(\mathcal{S}, \mathcal{A}, T, R)$：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>状态</strong> $\mathcal{S}$：当前上下文（问题 + 历史思考 + 历史动作 + 历史观察）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>动作</strong> $\mathcal{A}$：模型可选择的工具调用（Search、Calculate、Lookup、Finish 等）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>转移</strong> $T(s' \mid s, a)$：执行动作 $a$ 后，环境返回观察 $o$，新状态 $s' = s \oplus a \oplus o$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>奖励</strong> $R$：最终答案的正确性（在训练场景中）。</li></ul>
+与标准 MDP 的区别：ReAct 的"策略"是 LLM 的条件概率分布，而非显式训练的策略网络。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 条件概率与外部注入</h4>
+<p>标准自回归生成中，每个 token 都由模型输出。ReAct 中，观察 token $o_t$ 是<strong>外部注入</strong>的——不由模型生成，而由环境返回。这打破了纯自回归的框架，但数学上仍可用条件概率描述：</p>
+<p>$$P(\text{thought}_{t+1}, a_{t+1} \mid x, \text{thought}_{1:t}, a_{1:t}, o_{1:t})$$</p>
+<p>其中 $o_{1:t}$ 是外部注入的，不是从模型分布中采样的。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 标准 ReAct 生成</h4>
+<p>在 ReAct 中，第 $t$ 步的思考和动作由模型根据全部历史生成：</p>
+<p>$$\boxed{a_t, \text{thought}_t \sim P_{\text{LLM}}\left(\cdot \mid x, \text{thought}_{1:t-1}, a_{1:t-1}, o_{1:t-1}\right)}$$</p>
+<p>其中：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$x$ 是用户问题。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{thought}_{1:t-1}$ 是历史思考序列。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$a_{1:t-1}$ 是历史动作序列。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$o_{1:t-1}$ 是历史观察序列。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 环境反馈</h4></p>
+<p>动作 $a_t$ 执行后，环境返回观察：</p>
+<p>$$o_t = \text{Environment}(a_t)$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 上下文增长</h4>
+<p>下一次生成的输入是当前上下文追加动作和观察：</p>
+<p>$$\text{Input}_{t+1} = \text{Input}_t \parallel a_t \parallel o_t$$</p>
+<p>其中 $\parallel$ 表示序列拼接。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 完整 ReAct 轨迹的概率</h4>
+<p>一条完整的 ReAct 轨迹 $(\text{thought}_1, a_1, o_1, \dots, \text{thought}_T, a_T, o_T, \text{answer})$ 的概率为：</p>
+<p>$$P = \prod_{t=1}^{T} P_{\text{LLM}}(\text{thought}_t, a_t \mid x, h_{<t}) \times P_{\text{LLM}}(\text{answer} \mid x, h_{1:T})$$</p>
+<p>其中 $h_{<t} = (\text{thought}_{1:t-1}, a_{1:t-1}, o_{1:t-1})$ 是历史，且 $o_t$ 由环境决定（非模型分布）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 ReAct vs CoT 的概率对比</h4>
+<p>CoT 的生成完全在模型内部：</p>
+<p>$$P_{\text{CoT}}(Y \mid X) = \prod_i P(r_i \mid X, r_{<i}) \cdot P(Y \mid X, R)$$</p>
+<p>ReAct 引入了外部观察 $o_t$，使得后续推理可以基于<strong>真实世界信息</strong>：</p>
+<p>$$P_{\text{ReAct}}(Y \mid X) = \prod_t P(\text{thought}_t, a_t \mid X, h_{<t}) \cdot P(Y \mid X, h_{1:T})$$</p>
+<p>关键区别：$h_{<t}$ 中包含了外部观察 $o_{1:t-1}$，这些信息可能不在模型训练数据中。ReAct 通过工具调用扩展了模型的知识边界。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 天气查询</h4>
+<p><strong>问题</strong>：<code>中国现在的天气温度怎么样？</code></p>
+<p><strong>ReAct 轨迹</strong>：</p>
+<p><pre><code class="language-text">Thought 1: 我不知道现在的日期和天气，需要使用搜索工具查询。
+Action 1: Search[中国今天天气]
+Observation 1: 北京今天晴转多云，气温26度；上海多云，气温28度。
+Thought 2: 搜索结果给出了北京和上海的天气。用户问&quot;中国&quot;，我以首都北京为代表。
+Action 2: Finish[中国北京现在的天气温度是26度，晴转多云。]</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 多步推理+计算</h4>
+<p><strong>问题</strong>：<code>苹果公司2023年营收是多少？比2022年增长百分之几？</code></p>
+<p><pre><code class="language-text">Thought 1: 我需要查询苹果公司2023和2022年的营收数据。
+Action 1: Search[Apple 2023 revenue]
+Observation 1: Apple&#x27;s total revenue for fiscal year 2023 was $383.3 billion.
+Thought 2: 得到2023年营收3833亿美元。现在需要2022年的数据。
+Action 2: Search[Apple 2022 revenue]
+Observation 2: Apple&#x27;s total revenue for fiscal year 2022 was $394.3 billion.
+Thought 3: 2023年3833亿，2022年3943亿。计算增长率：(383.3 - 394.3) / 394.3 × 100%。
+Action 3: Calculate[(383.3 - 394.3) / 394.3 * 100]
+Observation 3: -2.79
+Thought 4: 增长率为 -2.79%，即下降了约2.79%。
+Action 4: Finish[苹果2023年营收3833亿美元，比2022年的3943亿美元下降约2.79%。]</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 手算条件概率变化</h4>
+<p>假设简化场景，观察前模型对答案的概率分布：</p>
+<table><thead><tr><th>答案</th><th>$P(\cdot \mid X)$（无观察）</th><th>$P(\cdot \mid X, o_1)$（有观察）</th></tr></thead><tbody><tr><td>"26度"</td><td>0.15</td><td>0.80</td></tr><tr><td>"28度"</td><td>0.10</td><td>0.15</td></tr><tr><td>"不知道"</td><td>0.60</td><td>0.01</td></tr><tr><td>其他</td><td>0.15</td><td>0.04</td></tr></tbody></table>观察 $o_1$ = "北京26度" 将 "26度" 的概率从 0.15 拉到 0.80。这正是 ReAct 的威力——外部信息直接重塑了答案的条件概率分布。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p>ReAct 是推理工作流逻辑，核心是"生成 → 拦截动作 → 执行工具 → 注入观察 → 继续生成"的循环。</p>
+<p><pre><code class="language-python">import torch
+import re
+from typing import Dict, Callable
+
+class ReActAgent:
+    def __init__(self, model, tokenizer, tools: Dict[str, Callable], 
+                 max_steps=10, max_new_tokens=200):
+        &quot;&quot;&quot;
+        tools: 工具名到执行函数的映射，如 {&quot;Search&quot;: search_api, &quot;Calculate&quot;: calc}
+        &quot;&quot;&quot;
+        self.model = model
+        self.tokenizer = tokenizer
+        self.tools = tools
+        self.max_steps = max_steps
+        self.max_new_tokens = max_new_tokens
+
+    def format_prompt(self, question, history=&quot;&quot;):
+        &quot;&quot;&quot;构造 ReAct few-shot prompt&quot;&quot;&quot;
+        prompt = f&quot;&quot;&quot;You are a helpful assistant. Use the following format:
+
+Question: [the question]
+Thought 1: [your reasoning]
+Action 1: [tool_name[input]]
+Observation 1: [tool output]
+...
+Thought N: [your reasoning]
+Action N: Finish[final answer]
+
+Available tools: {list(self.tools.keys())}
+
+Question: {question}
+{history}&quot;&quot;&quot;
+        return prompt
+
+    def parse_action(self, text):
+        &quot;&quot;&quot;从生成文本中解析出 Action 调用&quot;&quot;&quot;
+        # 匹配 Action: ToolName[Input]
+        match = re.search(r&#x27;Action \d+:\s*(\w+)\[([^\]]+)\]&#x27;, text)
+        if match:
+            tool_name = match.group(1)
+            tool_input = match.group(2)
+            return tool_name, tool_input
+        return None, None
+
+    def execute_tool(self, tool_name, tool_input):
+        &quot;&quot;&quot;执行工具调用，返回观察结果&quot;&quot;&quot;
+        if tool_name == &quot;Finish&quot;:
+            return tool_input  # 最终答案
+        if tool_name in self.tools:
+            return self.tools[tool_name](tool_input)
+        return f&quot;Error: Unknown tool &#x27;{tool_name}&#x27;&quot;
+
+    def generate_until_action(self, prompt):
+        &quot;&quot;&quot;
+        自回归生成，直到遇到 &#x27;Action N:&#x27; 或 &#x27;Finish[&#x27; 时停止。
+        关键：生成过程中检测 Action 关键字，触发工具调用。
+        &quot;&quot;&quot;
+        input_ids = self.tokenizer(prompt, return_tensors=&quot;pt&quot;).input_ids.to(self.model.device)
+        generated = &quot;&quot;
+        
+        with torch.no_grad():
+            for _ in range(self.max_new_tokens):
+                outputs = self.model(input_ids)
+                next_token_logits = outputs.logits[:, -1, :]
+                next_token_id = torch.argmax(next_token_logits, dim=-1, keepdim=True)
+                
+                if next_token_id.item() == self.tokenizer.eos_token_id:
+                    break
+                
+                input_ids = torch.cat([input_ids, next_token_id], dim=-1)
+                generated = self.tokenizer.decode(input_ids[0], skip_special_tokens=True)
+                
+                # 检测是否生成了完整的 Action 行
+                if re.search(r&#x27;Action \d+:\s*\w+\[[^\]]+\]&#x27;, generated):
+                    break  # 停止生成，执行工具
+        
+        return generated
+
+    def run(self, question):
+        &quot;&quot;&quot;ReAct 主循环&quot;&quot;&quot;
+        history = &quot;&quot;
+        
+        for step in range(self.max_steps):
+            prompt = self.format_prompt(question, history)
+            
+            # 1. 生成 Thought + Action
+            output = self.generate_until_action(prompt)
+            
+            # 2. 解析 Action
+            tool_name, tool_input = self.parse_action(output)
+            
+            if tool_name is None:
+                # 没有解析到 Action，直接返回
+                return output
+            
+            # 3. 执行工具，获取 Observation
+            observation = self.execute_tool(tool_name, tool_input)
+            
+            if tool_name == &quot;Finish&quot;:
+                return observation  # 返回最终答案
+            
+            # 4. 将 Thought + Action + Observation 追加到历史
+            history = output + f&quot;\nObservation {step+1}: {observation}\n&quot;
+        
+        return &quot;Reached max steps without finishing.&quot;</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 代码逐行解释</h4>
+<p>1. <code>format_prompt</code>：构造 ReAct 格式的 few-shot prompt，明确 <code>Thought/Action/Observation</code> 的结构。<br>2. <code>parse_action</code>：用正则表达式从生成文本中提取 <code>ToolName[Input]</code> 格式的工具调用。<br>3. <code>generate_until_action</code>：<strong>核心</strong>——自回归生成过程中实时检测 <code>Action</code> 关键字，一旦检测到完整 Action 行就停止生成。这是 ReAct 的"动作拦截"机制。<br>4. <code>execute_tool</code>：调用对应的 Python 函数执行工具，返回观察结果。<br>5. <code>run</code>：主循环——生成→解析→执行→注入观察→继续生成，直到 <code>Finish</code> 或达到最大步数。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>动作拦截机制</strong>：当模型输出 <code>Action:</code> 关键字时，推理引擎必须<strong>立即挂起生成</strong>，执行外部工具，然后将观察结果作为新 token 注入上下文，再恢复生成。这是 ReAct 与纯 CoT 的根本区别。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>上下文拼接</strong>：观察 token 是外部注入的，不是模型生成的。在实现中，<code>history = output + observation</code> 将外部信息追加到上下文，下次生成时模型通过 attention 利用这些信息。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>错误处理</strong>：工具调用可能失败（网络超时、工具不存在等）。需要将错误信息作为 Observation 返回，让模型自行处理错误。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>上下文长度管理</strong>：ReAct 的多轮交互会快速消耗上下文窗口。长对话需要截断历史或使用摘要。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Finish 动作</strong>：模型通过 <code>Finish[answer]</code> 表示任务完成。需要正确解析并终止循环。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>工具描述的清晰度</strong>：prompt 中对可用工具的描述越清晰，模型越能正确选择和调用工具。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.1 论文信息</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>标题</strong>：*ReAct: Synergizing Reasoning and Acting in Language Models*</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>作者</strong>：Shunyu Yao, Jeffrey Zhao, Dian Yu, Nan Du, Izhak Shafran, Karthik Narasimhan, Yuan Cao（Princeton & Google）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时间</strong>：2022 年 10 月（ICLR 2023）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.2 时代背景</h4>
+<p>2022 年，CoT 已证明推理能力，但模型是"闭门造车"——无法获取外部信息。同时，基于 LLM 的工具调用研究（如 WebGPT、Toolformer）开始出现。ReAct 的贡献在于将"推理"和"行动"统一到一个框架中，证明二者协同效果优于单独使用。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.3 关键发现</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>推理+行动协同</strong>：ReAct（推理+行动）优于纯推理（CoT）和纯行动（无思考的工具调用）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>减少幻觉</strong>：外部观察为推理提供事实基础，显著减少模型编造信息。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>可解释性</strong>：Thought 步骤让模型的决策过程可追溯、可调试。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 工具设计原则</h4>
+<table><thead><tr><th>原则</th><th>说明</th></tr></thead><tbody><tr><td>工具名称清晰</td><td><code>Search</code>、<code>Calculate</code>、<code>Lookup</code> 比 <code>tool1</code>、<code>tool2</code> 好</td></tr><tr><td>输入格式简单</td><td><code>Search[query]</code> 比 JSON 格式更容易被模型正确生成</td></tr><tr><td>返回信息精炼</td><td>观察结果过长会浪费上下文窗口</td></tr><tr><td>错误信息有用</td><td>返回 "City not found" 比 "Error 404" 更利于模型推理</td></tr></tbody></table>### 8.2 Few-shot 示例设计
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">提供 2-3 个覆盖不同工具的示例。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">示例中展示"遇到错误如何处理"（如搜索无结果后换关键词重试）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">示例的 Thought 应展示清晰的推理过程，而非直接跳到 Action。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 最大步数控制</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">简单任务：<code>max_steps=3</code>。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">复杂任务（多跳推理）：<code>max_steps=5~10</code>。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">设置上限防止无限循环（模型反复调用同一工具）。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "ReAct 就是工具调用"</h4>
+<p><strong>不完全</strong>。ReAct 的核心是 Thought-Action-Observation 的<strong>循环</strong>，强调推理与行动的交织。简单的函数调用（如 OpenAI Function Calling）不包含显式的 Thought 步骤，更接近"纯行动"模式。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "观察结果越长越好"</h4>
+<p><strong>错误</strong>。过长的观察结果消耗上下文窗口，且可能包含无关信息干扰推理。应精炼工具返回内容。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "模型一定能正确解析工具格式"</h4>
+<p><strong>不一定</strong>。小模型可能生成格式错误的 Action（如 <code>Action: search weather</code> 而非 <code>Action: Search[weather]</code>）。需要健壮的解析和错误恢复机制。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 忽略循环依赖</h4>
+<p>模型可能陷入"搜索→不满意→再搜索同样的词"的死循环。需要检测重复动作并强制终止或提示模型换策略。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Thought-Action-Observation Loop Simulator</h3>
+            <p class="description">点击“执行 Agent 循环”，查看 ReAct 智能体是如何思考、调用搜索 API 动作、获取环境反馈并输出最终答案的。</p>
+
+            <div style="display:flex; gap:10px; margin-bottom: 20px;">
+                <button class="btn" id="react-btn">执行 Agent 循环步 (Step)</button>
+                <button class="btn btn-secondary" id="react-reset-btn">重置</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px;">
+                <div class="card step-card" id="react-t1" style="display:none; border-color:var(--accent);">
+                    <h5 style="color:var(--accent);">Thought:</h5>
+                    <div class="content" style="font-size:0.85rem; margin-top:5px;"></div>
+                </div>
+                <div class="card step-card" id="react-a1" style="display:none; border-color:var(--accent-pink);">
+                    <h5 style="color:var(--accent-pink);">Action (调用工具):</h5>
+                    <div class="content" style="font-family:monospace; font-size:0.85rem; margin-top:5px;"></div>
+                </div>
+                <div class="card step-card" id="react-o1" style="display:none; border-color:var(--success);">
+                    <h5 style="color:var(--success);">Observation (环境返回):</h5>
+                    <div class="content" style="font-size:0.85rem; margin-top:5px;"></div>
+                </div>
+                <div class="card step-card" id="react-t2" style="display:none; border-color:#FFD700;">
+                    <h5 style="color:#FFD700;">Final Answer:</h5>
+                    <div class="content" style="font-size:0.9rem; margin-top:5px; font-weight:bold;"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let reactStep = 0;
+            
+            function runReactAgent() {
+                if (reactStep === 0) {
+                    const block = document.getElementById('react-t1');
+                    block.style.display = 'block';
+                    block.querySelector('.content').textContent = "需要知道上海的天气，但我无法直接联网，应调用天气检索 API 工具。";
+                    
+                    const actBlock = document.getElementById('react-a1');
+                    actBlock.style.display = 'block';
+                    actBlock.querySelector('.content').textContent = "WeatherTool['Shanghai']";
+                    reactStep = 1;
+                } else if (reactStep === 1) {
+                    const block = document.getElementById('react-o1');
+                    block.style.display = 'block';
+                    block.querySelector('.content').innerHTML = `<code>[天气 API 服务响应：上海，晴，气温 28℃]</code>`;
+                    reactStep = 2;
+                } else if (reactStep === 2) {
+                    const block = document.getElementById('react-t2');
+                    block.style.display = 'block';
+                    block.querySelector('.content').textContent = "参考背景资料可知，上海现在的温度是 28℃，晴朗。";
+                    reactStep = 3;
+                }
+            }
+
+            document.getElementById('react-btn').addEventListener('click', runReactAgent);
+            document.getElementById('react-reset-btn').addEventListener('click', () => {
+                reactStep = 0;
+                document.getElementById('react-t1').style.display = 'none';
+                document.getElementById('react-a1').style.display = 'none';
+                document.getElementById('react-o1').style.display = 'none';
+                document.getElementById('react-t2').style.display = 'none';
+            });
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

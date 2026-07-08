@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>03 GPT (Causal Autoregressive Masking) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>03 GPT (Causal Autoregressive Masking)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>GPT（Generative Pre-trained Transformer）是 OpenAI 在 2018 年提出的<strong>单向自回归 Transformer 解码器</strong>语言模型。如果说 BERT 让 Transformer 在"理解"任务上大放异彩，那么 GPT 则确立了 Transformer 在"生成"任务上的统治地位，并最终演化为今天所有大语言模型（LLM）的鼻祖。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>自然语言生成本质上是一个<strong>序列预测问题</strong>：给定已生成的前文，预测下一个 token。这要求模型严格遵守<strong>因果性（Causality）</strong>——当前 token 只能依赖历史 token，绝不能"偷看"未来。否则训练时模型会作弊（直接从标签抄答案），推理时则无法工作（因为未来 token 根本不存在）。</p>
+<p>GPT 的核心就是：<strong>如何用 Transformer 的自注意力机制实现严格的自回归生成</strong>。答案就是<strong>因果掩码（Causal Mask）</strong>——一个下三角矩阵，把注意力矩阵的右上角"屏蔽"掉。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想：因果掩码 + 自回归语言模型</h4>
+<p>GPT 用 Transformer Decoder（去掉 cross-attention 的纯解码器）做<strong>自回归语言模型</strong>：</p>
+<p>$$P(w_1, w_2, \dots, w_L) = \prod_{t=1}^{L} P(w_t \mid w_1, \dots, w_{t-1})$$</p>
+<p>训练时，所有位置并行计算（效率高），但通过因果掩码保证位置 $t$ 只能关注 $\leq t$ 的位置。推理时，逐个 token 生成，每步用 KV-cache 缓存历史。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2017</strong>：Transformer 提出，Encoder-Decoder 架构用于翻译。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2018</strong>：GPT-1 首次用 Transformer Decoder 做无监督预训练 + 有监督微调，证明"预训练 + 微调"在生成任务上有效。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2019</strong>：GPT-2 证明零样本能力。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2020</strong>：GPT-3 证明上下文学习。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2022 至今</strong>：ChatGPT、GPT-4、Llama 等全部沿用 GPT 的 Decoder-only + 因果掩码架构。</li></ul>
+可以说，<strong>今天几乎所有 LLM 都是 GPT 架构的变体</strong>。理解因果掩码是理解所有现代大模型的第一步。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.4 GPT 与 BERT 的根本区别</h4>
+<table><thead><tr><th>维度</th><th>GPT</th><th>BERT</th></tr></thead><tbody><tr><td>架构</td><td>Decoder-only</td><td>Encoder-only</td></tr><tr><td>注意力</td><td>因果掩码（下三角）</td><td>全可见（无掩码）</td></tr><tr><td>训练目标</td><td>预测下一个 token</td><td>预测被遮盖 token</td></tr><tr><td>能否生成</td><td>能（自回归）</td><td>不能（需改造）</td></tr><tr><td>训练效率</td><td>所有位置都有损失信号</td><td>只有 15% 位置有损失</td></tr></tbody></table>注意一个微妙点：GPT 训练时<strong>每个位置都产生一个损失</strong>（预测下一个 token），而 BERT 只有遮盖位置产生损失。所以同样序列长度，GPT 的训练信号密度更高。
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>维度</th><th>GPT（因果）</th><th>BERT（双向）</th><th>T5（Encoder-Decoder）</th><th>RNN/LSTM</th></tr></thead><tbody><tr><td>注意力</td><td>单向因果</td><td>全双向</td><td>Encoder 双向 + Decoder 因果</td><td>隐式单向</td></tr><tr><td>并行训练</td><td>是（掩码实现）</td><td>是</td><td>Encoder 是，Decoder 部分并行</td><td>否（时序依赖）</td></tr><tr><td>生成能力</td><td>强</td><td>弱</td><td>强</td><td>中</td></tr><tr><td>理解能力</td><td>中</td><td>强</td><td>强</td><td>弱</td></tr><tr><td>长程依赖</td><td>强</td><td>强</td><td>强</td><td>弱</td></tr></tbody></table><strong>GPT vs BERT 的训练信号</strong>：GPT 每个位置都预测下一个 token，$L$ 个位置都有损失；BERT 只有 15% 位置有损失。所以相同序列，GPT 的有效训练信号约为 BERT 的 6-7 倍。
+<p><strong>GPT vs T5</strong>：T5 用完整 Encoder-Decoder，Encoder 双向看输入，Decoder 因果生成输出，适合 seq2seq 任务。GPT 用纯 Decoder，输入输出拼接在一起处理，更简洁但输入部分也是单向的。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文</strong>：Radford et al., "Improving Language Understanding by Generative Pre-Training", 2018</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-2 论文</strong>：Radford et al., "Language Models are Unsupervised Multitask Learners", 2019</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-3 论文</strong>：Brown et al., "Language Models are Few-Shot Learners", NeurIPS 2020</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>The Annotated GPT-2</strong>：Harvard NLP 组的逐行代码注释，极佳学习资源</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>minGPT / nanoGPT</strong>：Andrej Karpathy 的极简 GPT 实现，几百行代码复现 GPT 训练</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>FlashAttention</strong>：Dao et al., 2022，高效实现因果注意力，现代 LLM 训练标配</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>可视化</strong>：Jay Alammar, "The Illustrated GPT-2"</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>矩阵下三角化</td><td>构造因果掩码 $M$，将注意力矩阵右上角置为 $-\infty$</td></tr><tr><td>Softmax 的极限性质</td><td>解释为什么 $-\infty$ 加到 score 上后，对应位置的注意力权重变为 0</td></tr><tr><td>条件概率与链式法则</td><td>自回归语言模型的概率分解基础</td></tr><tr><td>自回归分解（Autoregressive Factorization）</td><td>将联合概率 $P(w_{1:L})$ 分解为条件概率连乘</td></tr><tr><td>缩放点积注意力</td><td>理解 $\sqrt{d_k}$ 缩放的作用，防止点积过大导致 Softmax 饱和</td></tr><tr><td>信息泄漏（Information Leakage）</td><td>因果掩码防止训练时未来信息泄漏到当前表示</td></tr></tbody></table>### 2.1 Softmax 的极限性质
+<p>Softmax 定义为 $\text{softmax}(x_i) = \frac{e^{x_i}}{\sum_j e^{x_j}}$。当某个 $x_j \to -\infty$ 时：</p>
+<p>$$e^{x_j} \to 0 \implies \text{softmax}(x_j) \to 0$$</p>
+<p>这就是因果掩码的数学原理：把不可见位置的 score 设为 $-\infty$，Softmax 后权重为 0，相当于该位置对当前 token "不可见"。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 为什么用加法而非乘法掩码</h4>
+<p>实现上，掩码是<strong>加到 score 矩阵上</strong>的：$\text{softmax}(\frac{QK^T}{\sqrt{d_k}} + M)$，而不是乘法。因为 Softmax 是非线性函数，乘法掩码（把权重直接乘 0）会破坏梯度传播。加法掩码通过 $-\infty$ 让 Softmax 自然输出 0，梯度也能正常回传（虽然 $-\infty$ 处梯度为 0，但这是期望的——被屏蔽位置本就不应影响当前表示）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 自回归语言模型目标</h4>
+<p>给定语料，最大化序列似然：</p>
+<p>$$\mathcal{L} = -\sum_{t=1}^{L} \log P(w_t \mid w_{<t}; \theta)$$</p>
+<p>其中 $\theta$ 是模型参数。这是负对数似然（NLL），等价于交叉熵。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 缩放点积注意力</h4>
+<p>$$\text{Score} = \frac{Q K^T}{\sqrt{d_k}}$$</p>
+<p>其中 $Q \in \mathbb{R}^{L \times d_k}$, $K \in \mathbb{R}^{L \times d_k}$, $V \in \mathbb{R}^{L \times d_v}$。</p>
+<p><strong>为什么除以 $\sqrt{d_k}$</strong>？当 $d_k$ 较大时，$QK^T$ 的元素方差约为 $d_k \cdot \text{Var}(Q) \cdot \text{Var}(K)$，数值很大，导致 Softmax 进入梯度饱和区（接近 one-hot）。除以 $\sqrt{d_k}$ 将方差缩放回 $O(1)$，保持梯度健康。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 因果掩码矩阵</h4>
+<p>$$M_{i,j} = \begin{cases} 0 & \text{if } i \geq j \\ -\infty & \text{if } i < j \end{cases}$$</p>
+<p>这是一个严格下三角的"加性掩码"：对角线及以下为 0（可见），以上为 $-\infty$（不可见）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 掩码注意力</h4>
+<p>$$A = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}} + M\right)$$</p>
+<p>$$\text{Output} = A V$$</p>
+<p>展开看，位置 $i$ 的输出：</p>
+<p>$$\text{Output}_i = \sum_{j=1}^{i} \text{softmax}\left(\frac{Q_i K_j^T}{\sqrt{d_k}}\right) V_j$$</p>
+<p>求和上限是 $i$ 而非 $L$，这就是因果性的数学表达。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 推导：为什么位置 $i$ 只看前 $i$ 个位置</h4>
+<p>对位置 $i$，掩码后的 score 向量为：</p>
+<p>$$s_i = \left[\frac{Q_i K_1^T}{\sqrt{d_k}}, \dots, \frac{Q_i K_i^T}{\sqrt{d_k}}, -\infty, \dots, -\infty\right]$$</p>
+<p>Softmax 后：</p>
+<p>$$\alpha_{i,j} = \begin{cases} \frac{\exp(Q_i K_j^T / \sqrt{d_k})}{\sum_{k=1}^{i} \exp(Q_i K_k^T / \sqrt{d_k})} & j \leq i \\ 0 & j > i \end{cases}$$</p>
+<p>因此 $\text{Output}_i = \sum_{j=1}^{i} \alpha_{i,j} V_j$，只涉及 $j \leq i$ 的位置。证毕。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.6 GPT 的完整一层</h4>
+<p>GPT 的每个 Transformer Block（Pre-LN 版本，GPT-2 之后）：</p>
+<p>$$h = x + \text{Attn}(\text{LN}(x))$$<br>$$x' = h + \text{FFN}(\text{LN}(h))$$</p>
+<p>其中 Attn 内部使用因果掩码。注意 GPT-1 用的是 Post-LN（<code>LN(x + Attn(x))</code>），GPT-2 改为 Pre-LN 以提升深层稳定性。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 因果掩码手算</h4>
+<p>序列：<code>我 喜欢 学习</code>（长度 4，含一个起始符），$L=4$。</p>
+<p>掩码矩阵 $M$：</p>
+<p>$$
+M = \begin{bmatrix}
+0 & -\infty & -\infty & -\infty \\
+0 & 0 & -\infty & -\infty \\
+0 & 0 & 0 & -\infty \\
+0 & 0 & 0 & 0
+\end{bmatrix}
+$$</p>
+<p>假设未掩码的 score 矩阵 $\frac{QK^T}{\sqrt{d_k}}$ 为：</p>
+<p>$$
+S = \begin{bmatrix}
+1 & 2 & 3 & 4 \\
+1 & 1 & 2 & 3 \\
+0 & 1 & 1 & 2 \\
+1 & 0 & 1 & 1
+\end{bmatrix}
+$$</p>
+<p>掩码后 $S + M$：</p>
+<p>$$
+S + M = \begin{bmatrix}
+1 & -\infty & -\infty & -\infty \\
+1 & 1 & -\infty & -\infty \\
+0 & 1 & 1 & -\infty \\
+1 & 0 & 1 & 1
+\end{bmatrix}
+$$</p>
+<p>对第 3 行（位置 $i=2$，"学习"）做 Softmax：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">有效分数：$[0, 1, 1]$（第 1、2、3 列）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\exp$：$[1, 2.718, 2.718]$，和 $= 6.436$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">权重：$[0.155, 0.422, 0.422]$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">第 4 列权重为 0（被 $-\infty$ 屏蔽）</li></ul>
+所以"学习"的表示由"我"(0.155)、"喜欢"(0.422)、"学习"自身(0.422) 加权聚合而成，<strong>完全看不到第 4 个 token</strong>。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 训练损失计算</h4>
+<p>对序列 <code>我 喜欢 学习 NLP</code>，模型在每个位置预测下一个 token：</p>
+<table><thead><tr><th>位置</th><th>输入</th><th>预测目标</th></tr></thead><tbody><tr><td>1</td><td>我</td><td>喜欢</td></tr><tr><td>2</td><td>喜欢</td><td>学习</td></tr><tr><td>3</td><td>学习</td><td>NLP</td></tr><tr><td>4</td><td>NLP</td><td>(EOS)</td></tr></tbody></table>损失 = $\frac{1}{4}[-\log P(\text{喜欢}|\text{我}) - \log P(\text{学习}|\text{我,喜欢}) - \log P(\text{NLP}|\text{我,喜欢,学习}) - \log P(\text{EOS}|\dots)]$
+<p>一次前向传播，4 个位置的损失同时计算，这就是 GPT 训练高效的原因。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 生成因果掩码</h4>
+<p><pre><code class="language-python">import torch
+
+seq_len = 4
+# 方法 1：triu + full
+mask = torch.triu(torch.full((seq_len, seq_len), float(&#x27;-inf&#x27;)), diagonal=1)
+# 方法 2：tril ones 取反
+# mask = torch.tril(torch.ones(seq_len, seq_len))  # 0/1 布尔掩码
+# mask = mask.masked_fill(mask == 0, float(&#x27;-inf&#x27;))
+
+print(mask)
+# [[  0, -inf, -inf, -inf],
+#  [  0,   0, -inf, -inf],
+#  [  0,   0,   0, -inf],
+#  [  0,   0,   0,   0]]</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 简化版 GPT Block</h4>
+<p><pre><code class="language-python">import torch.nn as nn
+
+class GPTBlock(nn.Module):
+    def __init__(self, d_model, nhead, dim_ff):
+        super().__init__()
+        self.ln1 = nn.LayerNorm(d_model)
+        self.attn = nn.MultiheadAttention(d_model, nhead, batch_first=True)
+        self.ln2 = nn.LayerNorm(d_model)
+        self.ffn = nn.Sequential(
+            nn.Linear(d_model, dim_ff),
+            nn.GELU(),
+            nn.Linear(dim_ff, d_model)
+        )
+
+    def forward(self, x, causal_mask):
+        # Pre-LN 结构
+        h = self.ln1(x)
+        attn_out, _ = self.attn(h, h, h, attn_mask=causal_mask)
+        x = x + attn_out
+        h = self.ln2(x)
+        x = x + self.ffn(h)
+        return x</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 完整前向传播</h4>
+<p><pre><code class="language-python">class MiniGPT(nn.Module):
+    def __init__(self, vocab_size, d_model=256, nhead=4, num_layers=4, max_len=512):
+        super().__init__()
+        self.tok_emb = nn.Embedding(vocab_size, d_model)
+        self.pos_emb = nn.Embedding(max_len, d_model)
+        self.blocks = nn.ModuleList([
+            GPTBlock(d_model, nhead, d_model * 4) for _ in range(num_layers)
+        ])
+        self.ln_f = nn.LayerNorm(d_model)
+        self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+        self.lm_head.weight = self.tok_emb.weight  # weight tying
+
+    def forward(self, input_ids):
+        L = input_ids.size(1)
+        pos = torch.arange(L, device=input_ids.device).unsqueeze(0)
+        x = self.tok_emb(input_ids) + self.pos_emb(pos)
+        # 因果掩码：关键！
+        mask = torch.triu(torch.full((L, L), float(&#x27;-inf&#x27;), device=x.device), diagonal=1)
+        for block in self.blocks:
+            x = block(x, mask)
+        x = self.ln_f(x)
+        logits = self.lm_head(x)  # [batch, L, vocab_size]
+        return logits</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.4 训练循环中的损失</h4>
+<p><pre><code class="language-python">import torch.nn.functional as F
+
+# input_ids: [batch, L]，labels 是 input_ids 右移一位
+# 常见做法：labels = input_ids[:, 1:], logits = logits[:, :-1, :]
+logits = model(input_ids)
+loss = F.cross_entropy(
+    logits[:, :-1, :].reshape(-1, vocab_size),
+    input_ids[:, 1:].reshape(-1)
+)</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong>掩码的形状和 dtype</strong>：<code>attn_mask</code> 可以是 float（加法掩码，$-\infty$）或 bool（True 表示不可见）。<code>nn.MultiheadAttention</code> 两种都支持，但语义不同，别搞混。<br>2. <strong><code>diagonal=1</code> 的含义</strong>：<code>triu(..., diagonal=1)</code> 保留主对角线及以下为 0，以上为 $-\infty$。如果写 <code>diagonal=0</code> 会把对角线也屏蔽，导致位置看不到自己，错误。<br>3. <strong>掩码在 Softmax 之前相加</strong>：必须在 <code>softmax(scores + mask)</code> 之前加，不是之后。PyTorch 的 <code>attn_mask</code> 参数自动处理这一点。<br>4. <strong>训练时输入右移</strong>：GPT 预测下一个 token，所以 <code>logits[:, :-1]</code> 对齐 <code>labels[:, 1:]</code>。这是初学者常错的地方。<br>5. <strong>推理时的 KV-cache</strong>：生成时每步只需计算新 token 的 Q，K/V 可缓存。是否正确实现 cache 决定生成速度。<br>6. <strong>Pre-LN vs Post-LN</strong>：GPT-1 是 Post-LN，GPT-2 起改为 Pre-LN。看代码时注意 LayerNorm 在残差连接内还是外。<br>7. <strong>Weight Tying</strong>：<code>lm_head</code> 和 <code>tok_emb</code> 共享权重，减少参数且通常提升性能。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文</strong>：Radford et al., "Improving Language Understanding by Generative Pre-Training", 2018（OpenAI 技术报告，未正式发表）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时代背景</strong>：2018 年 NLP 任务仍以特定任务微调为主，缺乏通用预训练表示。GPT 借鉴 ULMFit 的"无监督预训练 + 有监督微调"思路，但用更强的 Transformer Decoder 替代 LSTM。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>动机</strong>：证明无监督预训练的 Transformer Decoder 在多种 NLP 任务（分类、蕴含、相似度、QA）上微调后能达到 SOTA。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>规模</strong>：GPT-1 有 1.17 亿参数，预训练于 BookCorpus（约 7000 本书）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>影响</strong>：确立了 Decoder-only 架构 + 自回归预训练的范式，直接催生 GPT-2、GPT-3 乃至所有现代 LLM。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>学习率调度</strong>：GPT 系列用 cosine decay + warmup，warmup 通常占 0.1%~1% 总步数。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>梯度裁剪</strong>：自回归模型训练时梯度可能爆炸，通常裁剪到 max_norm=1.0。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>序列长度</strong>：训练时用固定长度（如 1024/2048），推理时可变。注意位置编码要覆盖最大长度。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>采样策略</strong>：推理时用 top-k、top-p（nucleus sampling）或 temperature 控制生成多样性。纯 greedy 容易重复。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Batch 构造</strong>：训练时按长度分桶（length bucketing）减少 padding，提升效率。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>因果掩码的内存</strong>：$L \times L$ 矩阵在长序列时占用大，FlashAttention 等优化可在不显式构造掩码的情况下实现因果注意力。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"因果掩码只在推理时用"</strong>：错！训练时也必须用，否则模型会看到未来 token，训练-推理不一致。<br>2. <strong>"掩码用 0/1 乘法"</strong>：错，应该用 $-\infty$ 加法。乘法掩码在 Softmax 后无法真正归零（因为 Softmax 是归一化的）。<br>3. <strong>"GPT 没有 Encoder 所以不能理解"</strong>：GPT 虽是 Decoder-only，但通过自注意力仍能建模上下文，只是单向。理解能力不弱，只是训练目标不同。<br>4. <strong>"训练时每个位置预测当前 token"</strong>：错，是预测<strong>下一个</strong> token。输入和标签错位一位。<br>5. <strong>"因果掩码让训练低效"</strong>：虽然每位置只看前文，但所有位置并行计算损失，训练效率反而比 BERT 高（BERT 只有 15% 位置有损失）。<br>6. <strong>"掩码矩阵每层不同"</strong>：错，因果掩码对所有层、所有头都相同，只需构造一次。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Causal Mask Matrix Visualizer</h3>
+            <p class="description">自回归语言模型（如 GPT）为了防止偷看未来 Token，会在 Attention 矩阵右上角加上 $-\infty$。滑动步骤，观察遮盖的变化过程。</p>
+            
+            <div class="control-group">
+                <label for="gpt-step-range">当前生成到第几个词 (Step): <span id="gpt-step-val">1</span></label>
+                <input type="range" id="gpt-step-range" min="1" max="4" value="1">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; margin-top: 20px;">
+                <div>
+                    <h5 style="color: var(--accent); margin-bottom: 10px;">Attention 掩码矩阵 (4 x 4)</h5>
+                    <div id="gpt-mask-grid" class="matrix-grid" style="grid-template-columns: repeat(4, 1fr);"></div>
+                </div>
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <div class="card" style="background: rgba(255,255,255,0.015); border-color: var(--border);">
+                        <h5>运行解释:</h5>
+                        <p id="gpt-explanation-text" style="font-size: 0.85rem; line-height: 1.5; color: var(--text-secondary);"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            const gptWords = ["我", "喜欢", "学习", "AI"];
+            
+            function renderGptMask() {
+                const step = parseInt(document.getElementById('gpt-step-range').value);
+                document.getElementById('gpt-step-val').textContent = step;
+
+                const grid = document.getElementById('gpt-mask-grid');
+                grid.innerHTML = '';
+
+                for(let r=0; r<4; r++) {
+                    for(let c=0; c<4; c++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'matrix-cell';
+                        
+                        if (c > r) {
+                            // Masked position
+                            cell.innerHTML = '<span style="color:var(--accent-pink)">-∞</span><br><span style="font-size:0.65rem; color:var(--text-muted)">遮蔽</span>';
+                            cell.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+                        } else {
+                            // Allowed position
+                            cell.innerHTML = `<span>0.0</span><br><span style="font-size:0.65rem; color:var(--success)">可见</span>`;
+                            cell.style.backgroundColor = 'rgba(16, 185, 129, 0.1)';
+                        }
+                        
+                        // Highlight current row query
+                        if (r === step - 1) {
+                            cell.style.border = '1.5px solid #fff';
+                            if (c <= r) {
+                                cell.style.backgroundColor = 'rgba(0, 242, 254, 0.2)';
+                            }
+                        }
+                        grid.appendChild(cell);
+                    }
+                }
+
+                // Explanations
+                const activeQuery = gptWords[step-1];
+                const visibleKeys = gptWords.slice(0, step).join(', ');
+                document.getElementById('gpt-explanation-text').innerHTML = `
+                    当前 Query Token 是 <strong>"${activeQuery}"</strong>。<br><br>
+                    它<strong>只能</strong>和历史的 [${visibleKeys}] 计算关注权重。<br><br>
+                    未来的 Token 被掩码为 <code>-inf</code>，在 Softmax 后权重绝对为 0，防止了信息泄露。
+                `;
+            }
+
+            document.getElementById('gpt-step-range').addEventListener('input', renderGptMask);
+            renderGptMask();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

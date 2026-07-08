@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>32 GRPO (Group Relative Policy Optimization) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>32 GRPO (Group Relative Policy Optimization)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>GRPO（Group Relative Policy Optimization）是 DeepSeek 团队在其大模型（DeepSeek-V3、DeepSeek-R1）对齐训练中使用的强化学习算法。它的核心创新是：<strong>通过组内相对归一化来估计优势函数（Advantage），完全省去了传统 PPO 中极其耗费显存的批评者模型（Critic Model / Value Network）</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>传统 PPO 的显存开销：</p>
+<table><thead><tr><th>组件</th><th>作用</th><th>显存（7B 模型）</th></tr></thead><tbody><tr><td>Policy Model</td><td>生成回答</td><td>14GB</td></tr><tr><td>Reference Model</td><td>KL 约束</td><td>14GB</td></tr><tr><td>Reward Model</td><td>打分</td><td>14GB</td></tr><tr><td>Critic Model</td><td>估计价值函数</td><td>14GB</td></tr><tr><td><strong>总计</strong></td><td></td><td><strong>~56GB</strong></td></tr></tbody></table>GRPO 的洞察：<strong>不需要 Critic 模型来估计价值函数 $V(s)$。取而代之，对同一个问题生成一组 $G$ 个回答，用组内奖励分数的均值和标准差来归一化，直接得到相对优势</strong>。
+<table><thead><tr><th>组件</th><th>PPO</th><th>GRPO</th></tr></thead><tbody><tr><td>Policy Model</td><td>✅</td><td>✅</td></tr><tr><td>Reference Model</td><td>✅</td><td>✅</td></tr><tr><td>Reward Model</td><td>✅</td><td>✅</td></tr><tr><td>Critic Model</td><td>✅</td><td>❌（省去！）</td></tr><tr><td><strong>总显存</strong></td><td>~56GB</td><td>~42GB（省 25%）</td></tr></tbody></table>### 1.2 核心思想：群相对优势
+<p>对于问题 $q$，模型采样生成 $G$ 个候选回答 $\{o_1, \dots, o_G\}$。用奖励模型给每个回答打分 $\{r_1, \dots, r_G\}$。然后：</p>
+<p>$$A_i = \frac{r_i - \text{mean}(r_1, \dots, r_G)}{\text{std}(r_1, \dots, r_G) + \epsilon}$$</p>
+<p>这就是<strong>组内 Z-score 归一化</strong>。它的物理含义是：在一个组内，高于平均水平的回答获得正优势（被强化），低于平均的获得负优势（被削弱）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 RL 算法发展中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2017</strong>：PPO — 经典 RL 算法，需要 Critic 模型</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2022</strong>：InstructGPT (RLHF) — 将 PPO 应用于 LLM 对齐</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2024</strong>：GRPO — 去掉 Critic，用群相对优势替代</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2024+</strong>：DeepSeek-R1 使用 GRPO 实现推理能力的大幅提升</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>Z-score 标准化</td><td>对一组奖励分数去均值除标准差，实现相对评分</td></tr><tr><td>优势函数 (Advantage)</td><td>衡量某个动作比平均水平好多少，是策略梯度的核心</td></tr><tr><td>PPO 裁剪目标</td><td>限制策略更新幅度，防止训练不稳定</td></tr><tr><td>KL 散度约束</td><td>防止策略模型偏离参考模型过远</td></tr><tr><td>采样与估计</td><td>用一组采样的奖励来估计期望优势</td></tr></tbody></table>### 2.1 优势函数的意义
+<p>在 RL 中，优势函数 $A(s, a) = Q(s, a) - V(s)$ 衡量动作 $a$ 相对于平均水平的优劣。传统 PPO 用 Critic 模型来估计 $V(s)$，然后计算 $A$。</p>
+<p>GRPO 的替代方案：<strong>不估计 $V(s)$，而是用同一状态下多个动作的奖励来直接计算相对优势</strong>。这要求对每个问题生成多个回答（增加推理成本），但省去了 Critic 模型的训练和存储。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 Z-score 归一化的性质</h4>
+<p>$$A_i = \frac{r_i - \mu}{\sigma + \epsilon}$$</p>
+<p>其中 $\mu = \frac{1}{G}\sum_i r_i$, $\sigma = \sqrt{\frac{1}{G}\sum_i (r_i - \mu)^2}$。</p>
+<p>关键性质：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\sum_i A_i = 0$（优势之和为零，正负平衡）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{mean}(A_i) = 0$（优势均值为零）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{std}(A_i) = 1$（优势标准差为 1）</li></ul><br>这保证了训练信号是"零和"的：强化好的回答必然以削弱差的回答为代价。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 群相对优势</h4>
+<p>对问题 $q$ 采样生成一组 $G$ 个输出 $\{o_1, \dots, o_G\}$，奖励分数 $\{r_1, \dots, r_G\}$：</p>
+<p>$$A_i = \frac{r_i - \text{mean}(r_1, \dots, r_G)}{\text{std}(r_1, \dots, r_G) + \epsilon}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 GRPO 策略梯度目标</h4>
+<p>$$\mathcal{L}_{\text{GRPO}}(\theta) = \frac{1}{G} \sum_{i=1}^G \left[ \min\left( r_t(\theta) A_i, \, \text{clip}\left( r_t(\theta), 1-\epsilon, 1+\epsilon \right) A_i \right) - \beta D_{KL}\left( \pi_\theta \parallel \pi_{\text{ref}} \right) \right]$$</p>
+<p>其中比率 $r_t(\theta) = \frac{\pi_\theta(o_i \mid q)}{\pi_{\theta_{\text{old}}}(o_i \mid q)}$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 与 PPO 的对比</h4>
+<p>PPO 的优势函数需要 Critic：</p>
+<p>$$A_{\text{PPO}} = r + \gamma V(s_{t+1}) - V(s_t)$$</p>
+<p>GRPO 的优势函数不需要 Critic：</p>
+<p>$$A_{\text{GRPO}} = \frac{r_i - \mu_{\text{group}}}{\sigma_{\text{group}} + \epsilon}$$</p>
+<p>关键区别：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">PPO 用时间差分（TD）估计优势，需要 $V(s)$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">GRPO 用组内统计量估计优势，不需要 $V(s)$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">PPO 对每个回答只采样一次，GRPO 对每个问题采样 $G$ 次</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 KL 散度约束</h4></p>
+<p>$$D_{KL}\left( \pi_\theta \parallel \pi_{\text{ref}} \right) = \sum_a \pi_\theta(a \mid s) \log \frac{\pi_\theta(a \mid s)}{\pi_{\text{ref}}(a \mid s)}$$</p>
+<p>KL 约束防止策略模型在 RL 训练中偏离参考模型过远，避免"奖励黑客"（Reward Hacking）问题。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 优势计算手算</h4>
+<p>对于一道数学题，模型生成 4 个回答：</p>
+<table><thead><tr><th>回答</th><th>内容</th><th>奖励 $r_i$</th></tr></thead><tbody><tr><td>$o_1$</td><td>正确且步骤清晰</td><td>1.0</td></tr><tr><td>$o_2$</td><td>正确但步骤混乱</td><td>0.5</td></tr><tr><td>$o_3$</td><td>错误答案</td><td>-0.5</td></tr><tr><td>$o_4$</td><td>完全错误</td><td>-1.0</td></tr></tbody></table>计算：
+1. 均值 $\mu = (1.0 + 0.5 - 0.5 - 1.0) / 4 = 0.0$
+2. 方差 $\sigma^2 = (1.0 + 0.25 + 0.25 + 1.0) / 4 = 0.625$
+3. 标准差 $\sigma = \sqrt{0.625} \approx 0.79$
+4. 优势 $A = [1.0/0.79, 0.5/0.79, -0.5/0.79, -1.0/0.79] \approx [1.27, 0.63, -0.63, -1.27]$
+<p>回答 1 获得最大正优势（被强化），回答 4 获得最大负优势（被削弱）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 与 PPO 的对比</h4>
+<table><thead><tr><th>特性</th><th>PPO</th><th>GRPO</th></tr></thead><tbody><tr><td>每问采样次数</td><td>1</td><td>$G$（通常 4-16）</td></tr><tr><td>需要 Critic</td><td>是</td><td>否</td></tr><tr><td>显存（7B）</td><td>~56GB</td><td>~42GB</td></tr><tr><td>优势估计</td><td>TD 误差</td><td>组内 Z-score</td></tr><tr><td>训练稳定性</td><td>较好（有 Critic 降低方差）</td><td>依赖 $G$ 的大小（$G$ 越大方差越小）</td></tr></tbody></table>### 4.3 采样数 $G$ 的影响
+<table><thead><tr><th>$G$</th><th>优势估计方差</th><th>训练稳定性</th><th>推理开销</th></tr></thead><tbody><tr><td>2</td><td>高（只有 2 个样本）</td><td>差</td><td>低</td></tr><tr><td>4</td><td>中等</td><td>可接受</td><td>4x</td></tr><tr><td>8</td><td>低</td><td>好</td><td>8x</td></tr><tr><td>16</td><td>很低</td><td>很好</td><td>16x</td></tr></tbody></table>DeepSeek 实践中通常使用 $G = 4 \sim 8$。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+
+def grpo_advantage(rewards):
+    &quot;&quot;&quot;计算 GRPO 群相对优势
+    rewards: [batch_size, group_size]
+    &quot;&quot;&quot;
+    mean = rewards.mean(dim=-1, keepdim=True)  # [batch, 1]
+    std = rewards.std(dim=-1, keepdim=True)    # [batch, 1]
+    advantages = (rewards - mean) / (std + 1e-8)
+    return advantages
+
+def grpo_loss(
+    old_log_probs,  # [batch, G] 旧策略的 log 概率
+    new_log_probs,  # [batch, G] 新策略的 log 概率
+    advantages,     # [batch, G] 群相对优势
+    ref_log_probs,  # [batch, G] 参考模型的 log 概率
+    beta=0.04,      # KL 惩罚系数
+    clip_eps=0.2    # PPO 裁剪范围
+):
+    &quot;&quot;&quot;GRPO 损失函数&quot;&quot;&quot;
+    # 1. 策略比率
+    ratio = torch.exp(new_log_probs - old_log_probs)  # [batch, G]
+    
+    # 2. PPO 裁剪目标
+    surrogate1 = ratio * advantages
+    surrogate2 = torch.clamp(ratio, 1 - clip_eps, 1 + clip_eps) * advantages
+    policy_loss = -torch.min(surrogate1, surrogate2).mean()
+    
+    # 3. KL 散度（用近似: log(pi/pi_ref) = new_logp - ref_logp）
+    kl_div = (new_log_probs - ref_log_probs).mean()
+    
+    # 4. 总损失
+    total_loss = policy_loss + beta * kl_div
+    return total_loss, policy_loss.item(), kl_div.item()
+
+# 完整训练步骤示例
+def grpo_training_step(model, ref_model, reward_model, tokenizer, prompts, G=4):
+    &quot;&quot;&quot;一次 GRPO 训练步骤&quot;&quot;&quot;
+    batch_size = len(prompts)
+    
+    # 1. 对每个 prompt 采样 G 个回答
+    all_responses = []
+    for prompt in prompts:
+        responses = model.generate(
+            tokenizer(prompt, return_tensors=&quot;pt&quot;),
+            num_return_sequences=G,
+            do_sample=True,
+            temperature=0.7
+        )
+        all_responses.append(responses)
+    
+    # 2. 计算奖励
+    rewards = reward_model.score(prompts, all_responses)  # [batch, G]
+    
+    # 3. 计算群相对优势
+    advantages = grpo_advantage(rewards)
+    
+    # 4. 计算新旧策略和参考模型的 log 概率
+    old_log_probs = compute_log_probs(model, all_responses)
+    new_log_probs = compute_log_probs(model, all_responses)  # 更新后的
+    ref_log_probs = compute_log_probs(ref_model, all_responses)
+    
+    # 5. 计算损失并更新
+    loss = grpo_loss(old_log_probs, new_log_probs, advantages, ref_log_probs)
+    loss.backward()
+    optimizer.step()</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>优势均值为零</strong>：GRPO 中优势值的平均数是 0。这意味着在一组生成的候选答案中，必定有惩罚（$A_i < 0$）和有奖励（$A_i > 0$），迫使模型进行对比式自我进化。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>$G$ 的选择</strong>：$G$ 太小（如 2）会导致优势估计方差很大，训练不稳定；$G$ 太大（如 32）会显著增加推理开销。实践中 $G = 4 \sim 8$ 是较好的折中。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>不需要 Critic</strong>：这是 GRPO 相比 PPO 最大的工程优势。Critic 模型不仅占显存，还需要单独训练且容易不稳定。去掉 Critic 简化了整个训练流程。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>KL 约束仍然需要</strong>：虽然去掉了 Critic，但 GRPO 仍然保留参考模型 $\pi_{\text{ref}}$ 做 KL 约束，防止策略过度偏移。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>与 R1 的关系</strong>：DeepSeek-R1 使用 GRPO 在可验证奖励（数学题正确性、代码运行结果）上进行 RL 训练，无需训练 Reward Model，进一步简化了流程。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>规则奖励 vs 模型奖励</strong>：对于数学/代码任务，奖励可以直接来自规则验证（答案对不对、代码能不能跑），不需要 Reward Model。这使得 GRPO 的显存进一步降低到仅需 Policy + Reference。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>GRPO Relative Advantage Calculator</h3>
+            <p class="description">GRPO 针对一组回答进行内归一化，得到相对优势值 $A_i$。调节 4 个回答的原始打分，查看优势值的变化。</p>
+
+            <div class="control-grid-2">
+                <div class="control-group">
+                    <label for="gr-r1">回答 1 得分: <span id="gr-r1-val">1.0</span></label>
+                    <input type="range" id="gr-r1" min="-2.0" max="2.0" step="0.2" value="1.0">
+                </div>
+                <div class="control-group">
+                    <label for="gr-r2">回答 2 得分: <span id="gr-r2-val">0.5</span></label>
+                    <input type="range" id="gr-r2" min="-2.0" max="2.0" step="0.2" value="0.5">
+                </div>
+                <div class="control-group">
+                    <label for="gr-r3">回答 3 得分: <span id="gr-r3-val">-0.5</span></label>
+                    <input type="range" id="gr-r3" min="-2.0" max="2.0" step="0.2" value="-0.5">
+                </div>
+                <div class="control-group">
+                    <label for="gr-r4">回答 4 得分: <span id="gr-r4-val">-1.0</span></label>
+                    <input type="range" id="gr-r4" min="-2.0" max="2.0" step="0.2" value="-1.0">
+                </div>
+            </div>
+
+            <div class="card math-block" style="background: rgba(16, 185, 129, 0.05); border-color: var(--success); margin-top:20px;">
+                <h5>计算得到的群优势值 (Advantages):</h5>
+                <div style="font-family:monospace; font-size:0.85rem; line-height:1.8;">
+                    回答 1 Advantage: <span id="gr-a1" style="font-weight:bold;">...</span><br>
+                    回答 2 Advantage: <span id="gr-a2" style="font-weight:bold;">...</span><br>
+                    回答 3 Advantage: <span id="gr-a3" style="font-weight:bold;">...</span><br>
+                    回答 4 Advantage: <span id="gr-a4" style="font-weight:bold;">...</span>
+                </div>
+            </div>
+        </div>
+        <script>
+            function runGrpo() {
+                const r1 = parseFloat(document.getElementById('gr-r1').value);
+                const r2 = parseFloat(document.getElementById('gr-r2').value);
+                const r3 = parseFloat(document.getElementById('gr-r3').value);
+                const r4 = parseFloat(document.getElementById('gr-r4').value);
+
+                document.getElementById('gr-r1-val').textContent = r1.toFixed(1);
+                document.getElementById('gr-r2-val').textContent = r2.toFixed(1);
+                document.getElementById('gr-r3-val').textContent = r3.toFixed(1);
+                document.getElementById('gr-r4-val').textContent = r4.toFixed(1);
+
+                const arr = [r1, r2, r3, r4];
+                const mean = arr.reduce((a,b)=>a+b, 0) / 4;
+                const variance = arr.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0) / 4;
+                const std = Math.sqrt(variance) || 1e-8;
+
+                const a1 = (r1 - mean) / std;
+                const a2 = (r2 - mean) / std;
+                const a3 = (r3 - mean) / std;
+                const a4 = (r4 - mean) / std;
+
+                const renderAdv = (elId, val) => {
+                    const el = document.getElementById(elId);
+                    el.textContent = val.toFixed(3);
+                    el.style.color = val >= 0 ? 'var(--success)' : 'var(--accent-pink)';
+                };
+
+                renderAdv('gr-a1', a1);
+                renderAdv('gr-a2', a2);
+                renderAdv('gr-a3', a3);
+                renderAdv('gr-a4', a4);
+            }
+
+            document.getElementById('gr-r1').addEventListener('input', runGrpo);
+            document.getElementById('gr-r2').addEventListener('input', runGrpo);
+            document.getElementById('gr-r3').addEventListener('input', runGrpo);
+            document.getElementById('gr-r4').addEventListener('input', runGrpo);
+
+            runGrpo();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

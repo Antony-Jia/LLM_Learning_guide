@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>33 Mixture of Experts - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>33 Mixture of Experts</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>在 Transformer 的发展历程中，一个核心矛盾始终困扰着研究者：<strong>模型的参数容量与计算成本之间的矛盾</strong>。Dense（稠密）模型如 GPT-3、LLaMA 等，其所有参数在每一次前向传播中都会被激活。这意味着如果你想翻倍模型的知识容量，就必须翻倍计算量（FLOPs），推理延迟和训练成本也随之翻倍。</p>
+<p>Scaling Laws（缩放定律）告诉我们，模型性能随参数量呈幂律增长。但算力是有限的——单卡显存、集群通信带宽、训练时间都有硬约束。于是问题变成：<strong>能否在不增加每次前向计算量的前提下，大幅增加模型的总参数量？</strong></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想：稀疏激活</h4>
+<p>Mixture of Experts（MoE，专家混合）的回答是：<strong>稀疏激活</strong>。MoE 保留了极大的总参数量（例如 1 万亿参数），但在每次前向传播中，只激活其中一小部分参数（例如 200 亿参数）来处理当前 Token。这样：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>总参数量</strong>决定模型的知识容量上限（"脑容量"大）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>激活参数量</strong>决定实际计算成本（"动用的脑细胞"少）</li></ul>
+这就实现了"参数容量"与"计算成本"的解耦。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 门控路由器</h4>
+<p>实现稀疏激活的关键组件是<strong>门控路由器（Gating Router / Gate Network）</strong>。对于每个输入 Token，路由器计算该 Token 应该分配给哪些"专家"（Expert）处理，以及各专家的权重。每个专家本质上是一个独立的 FFN（前馈神经网络）。只有被路由器选中的专家才会被激活计算，其余专家处于"休眠"状态。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.4 在 Transformer 发展史中的位置</h4>
+<table><thead><tr><th>时间节点</th><th>里程碑</th><th>意义</th></tr></thead><tbody><tr><td>1991</td><td>Adaptive Mixture of Local Experts（Jacobs et al.）</td><td>MoE 的原始思想，用于多任务学习</td></tr><tr><td>2017</td><td>Sparsely-Gated MoE Layer（Shazeer et al., Google）</td><td>首次将 MoE 引入 LSTM，提出 Top-K 路由</td></tr><tr><td>2021</td><td>Switch Transformer（Fedus et al., Google）</td><td>Top-1 路由，将 MoE 与 Transformer 深度结合</td></tr><tr><td>2024</td><td>DeepSeek-V3 / Mixtral 8x7B</td><td>MoE 成为主流大模型架构选择</td></tr></tbody></table>如今，几乎所有前沿大模型（DeepSeek-V3、Mixtral、Qwen-MoE、GPT-4 据传也是 MoE）都采用了 MoE 架构。MoE 已从"可选优化"变为"必选架构"。
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>特性</th><th>Dense FFN</th><th>标准 MoE</th><th>Switch (Top-1)</th><th>DeepSeekMoE</th></tr></thead><tbody><tr><td>激活比例</td><td>100%</td><td>$k/E$</td><td>$1/E$</td><td>$k/N_r$ + 共享专家</td></tr><tr><td>路由方式</td><td>无</td><td>Top-2</td><td>Top-1</td><td>Top-K 细粒度 + 共享</td></tr><tr><td>负载均衡</td><td>不需要</td><td>辅助损失</td><td>辅助损失</td><td>辅助损失 + 补偿策略</td></tr><tr><td>知识隔离</td><td>无</td><td>有，但粗糙</td><td>有，较粗糙</td><td>精细隔离</td></tr><tr><td>通信开销</td><td>无</td><td>中等</td><td>较低</td><td>中等</td></tr><tr><td>代表模型</td><td>GPT-3, LLaMA</td><td>GShard</td><td>Switch Transformer</td><td>DeepSeek-V3, Mixtral</td></tr></tbody></table>### 10.1 MoE vs Dense 的核心权衡
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>MoE 优势</strong>：相同推理 FLOPs 下，总参数更大，知识容量更高</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>MoE 劣势</strong>：显存占用大（所有专家都要驻留显存）、训练通信复杂、小 batch 推理效率低、路由不稳定</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Sparsely-Gated Mixture-of-Experts Layer</strong>（Shazeer et al., 2017）：MoE 的现代奠基论文</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Switch Transformer</strong>（Fedus et al., 2021）：Top-1 路由的系统性研究</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GShard</strong>（Lepikhin et al., 2020）：大规模 MoE 的工程实践</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Mixtral of Experts</strong>（Mistral AI, 2023）：开源 MoE 的里程碑</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DeepSeek-V3 Technical Report</strong>（2024）：细粒度 MoE + 无辅助损失的负载均衡策略</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>ST-MoE</strong>（Zoph et al., 2022）：MoE 训练稳定性与微调技巧</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Megatron-LM MoE</strong>：NVIDIA 的 MoE 分布式训练框架实现</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>Softmax 函数</td><td>将路由器原始 logits 转换为概率分布，表示各专家被选中的倾向性</td></tr><tr><td>Top-K 选择</td><td>从 $E$ 个专家中选出概率最大的 $k$ 个，实现稀疏激活</td></tr><tr><td>线性变换 $xW_g$</td><td>门控路由器的核心计算，将 $d$ 维输入映射到 $E$ 维专家打分空间</td></tr><tr><td>加权求和</td><td>将被选中专家的输出按路由权重加权合并</td></tr><tr><td>负载均衡约束</td><td>约束 Token 在各专家间的分配均匀，防止"赢者通吃"</td></tr><tr><td>辅助损失函数</td><td>通过额外的损失项引导路由均衡，保证所有专家都能获得梯度更新</td></tr><tr><td>条件计算（Conditional Computation）</td><td>MoE 的理论基础：计算图结构随输入动态变化</td></tr></tbody></table>### 2.1 Softmax 的回顾
+<p>$$\text{softmax}(z)_i = \frac{e^{z_i}}{\sum_{j=1}^{E} e^{z_j}}$$</p>
+<p>在路由器中，$z = xW_g$ 是一个 $E$ 维向量，$\text{softmax}(z)_i$ 表示输入 $x$ 被分配给第 $i$ 个专家的概率。Softmax 保证所有概率之和为 1，且每个概率非负。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 Top-K 操作的数学含义</h4>
+<p>Top-K 不是连续可微的操作。它返回概率向量中最大的 $k$ 个分量及其索引，其余分量置零。这引入了一个关键问题：<strong>梯度只能通过被选中的 $k$ 个专家回传</strong>，未被选中的专家在该步得不到任何梯度更新。这也是为什么需要辅助损失的原因。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 门控路由</h4>
+<p>设有 $E$ 个专家网络 $\{FFN_1, FFN_2, \dots, FFN_E\}$，每个专家是一个独立的 FFN。输入 Token 的隐藏状态为 $x \in \mathbb{R}^d$。</p>
+<p>门控网络首先计算各专家的原始打分（logits）：</p>
+<p>$$z = x W_g, \quad W_g \in \mathbb{R}^{d \times E}$$</p>
+<p>然后通过 Softmax 转换为概率分布：</p>
+<p>$$G(x) = \text{softmax}(z) = \text{softmax}(x W_g)$$</p>
+<p>其中 $G(x) \in \mathbb{R}^E$，$G(x)_i$ 表示第 $i$ 个专家被选中的概率。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 Top-K 稀疏选择</h4>
+<p>只保留概率最大的前 $k$ 个专家（通常 $k=1$ 称为 Switch / Top-1 路由，$k=2$ 称为 Top-2 路由）：</p>
+<p>$$\text{TopK}(G(x), k)_i = \begin{cases} G(x)_i & \text{若 } i \in \text{TopK 索引集合} \\ 0 & \text{否则} \end{cases}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 加权混合输出</h4>
+<p>最终输出为被选中专家输出的加权和：</p>
+<p>$$y = \sum_{i=1}^{E} \text{TopK}(G(x), k)_i \cdot FFN_i(x)$$</p>
+<p>由于只有 $k$ 个分量非零，实际只需计算 $k$ 个专家的 FFN 前向，而非全部 $E$ 个。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 归一化路由权重（重要变体）</h4>
+<p>在很多实现中（如 Mixtral、DeepSeek），选出的 Top-K 概率会重新归一化：</p>
+<p>$$\tilde{g}_i = \frac{G(x)_i}{\sum_{j \in \text{TopK}} G(x)_j}, \quad i \in \text{TopK}$$</p>
+<p>这样保证被选中专家的权重之和为 1，避免因丢弃其他专家导致输出尺度缩小。最终输出变为：</p>
+<p>$$y = \sum_{i \in \text{TopK}} \tilde{g}_i \cdot FFN_i(x)$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 辅助负载均衡损失</h4>
+<p>如果不加约束，路由器可能陷入"赢者通吃"：少数专家被反复选中，其余专家因得不到梯度而无法学习。Switch Transformer 提出的辅助损失为：</p>
+<p>$$L_{\text{aux}} = \alpha \cdot E \cdot \sum_{i=1}^{E} f_i \cdot P_i$$</p>
+<p>其中：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$f_i = \frac{\text{被路由到专家 } i \text{ 的 Token 数}}{\text{总 Token 数}}$，即专家 $i$ 的<strong>实际负载频率</strong></li><li style="margin-bottom: 5px; color: var(--text-secondary);">$P_i = \frac{1}{T}\sum_{t=1}^{T} G(x_t)_i$，即专家 $i$ 的<strong>平均路由概率</strong></li><li style="margin-bottom: 5px; color: var(--text-secondary);">$E$ 是专家总数，$\alpha$ 是损失权重（通常很小，如 $0.01$）</li></ul><br>当所有专家均匀负载时，$f_i = P_i = \frac{1}{E}$，此时 $L_{\text{aux}} = E \cdot E \cdot \frac{1}{E^2} = 1$，达到最小值。任何不均衡都会使 $L_{\text{aux}} > 1$，从而产生梯度推动路由器均衡分配。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.6 容量因子（Capacity Factor）</h4>
+<p>为了在分布式训练中高效处理 MoE，每个专家被分配一个固定大小的缓冲区（容量）：</p>
+<p>$$\text{Capacity}_i = \left\lceil \frac{T}{E} \cdot \text{capacity\_factor} \right\rceil$$</p>
+<p>其中 $T$ 是 Token 总数，$T/E$ 是均匀分配下每个专家应处理的 Token 数。<code>capacity_factor</code>（通常 1.0-1.5）是冗余系数。当路由到某专家的 Token 超过其容量时，多余 Token 被丢弃（Token Dropping），其 FFN 输出直接为零。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 设定</h4>
+<p>假设有 $E=4$ 个专家，$k=2$，输入维度 $d=4$。</p>
+<p>输入向量 $x = [1.0, 0.5, -0.3, 0.8]$，门控权重矩阵：</p>
+<p>$$W_g = \begin{bmatrix} 0.2 & 0.1 & 0.0 & 0.3 \\ 0.1 & 0.3 & 0.2 & 0.1 \\ 0.0 & 0.2 & 0.5 & 0.1 \\ 0.3 & 0.1 & 0.1 & 0.2 \end{bmatrix}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 计算路由 logits</h4>
+<p>$$z = x W_g = [1.0 \times 0.2 + 0.5 \times 0.1 + (-0.3) \times 0.0 + 0.8 \times 0.3, \dots]$$</p>
+<p>逐元素计算：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$z_1 = 0.2 + 0.05 + 0 + 0.24 = 0.49$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$z_2 = 0.1 + 0.15 - 0.06 + 0.08 = 0.27$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$z_3 = 0.0 + 0.10 - 0.15 + 0.08 = 0.03$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$z_4 = 0.3 + 0.05 - 0.03 + 0.16 = 0.48$</li></ul>
+$$z = [0.49, 0.27, 0.03, 0.48]$$
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 Softmax 归一化</h4>
+<p>$$e^{z} = [e^{0.49}, e^{0.27}, e^{0.03}, e^{0.48}] \approx [1.632, 1.310, 1.030, 1.616]$$</p>
+<p>$$\sum e^{z_i} \approx 5.588$$</p>
+<p>$$G(x) \approx [0.292, 0.234, 0.184, 0.289]$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.4 Top-2 选择</h4>
+<p>最大的两个概率为 $G(x)_1 = 0.292$ 和 $G(x)_4 = 0.289$，对应专家 1 和专家 4。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.5 归一化权重</h4>
+<p>$$\tilde{g}_1 = \frac{0.292}{0.292 + 0.289} = \frac{0.292}{0.581} \approx 0.503$$</p>
+<p>$$\tilde{g}_4 = \frac{0.289}{0.581} \approx 0.497$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.6 最终输出</h4>
+<p>假设 $FFN_1(x) = [2.0, -1.0]$，$FFN_4(x) = [0.5, 3.0]$：</p>
+<p>$$y = 0.503 \times [2.0, -1.0] + 0.497 \times [0.5, 3.0]$$</p>
+<p>$$y = [1.006, -0.503] + [0.249, 1.490] = [1.255, 0.987]$$</p>
+<p>专家 2 和专家 3 完全没有被激活——它们的参数不参与本次前向计算，也不产生梯度。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 基础版 SparseMoE</h4>
+<p><pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+class SparseMoE(nn.Module):
+    def __init__(self, d_model, d_ff, num_experts=8, k=2):
+        super().__init__()
+        self.k = k
+        self.num_experts = num_experts
+        # 门控路由器：将 d_model 维输入映射到 num_experts 维打分
+        self.router = nn.Linear(d_model, num_experts, bias=False)
+        # 专家列表：每个专家是一个独立的 FFN
+        self.experts = nn.ModuleList([
+            nn.Sequential(
+                nn.Linear(d_model, d_ff),
+                nn.GELU(),
+                nn.Linear(d_ff, d_model),
+            )
+            for _ in range(num_experts)
+        ])
+
+    def forward(self, x):
+        # x: [batch, seq_len, d_model]
+        B, S, D = x.shape
+        x_flat = x.view(B * S, D)  # [B*S, D]
+
+        # 1. 路由器打分
+        logits = self.router(x_flat)            # [B*S, num_experts]
+        probs = F.softmax(logits, dim=-1)       # [B*S, num_experts]
+
+        # 2. 选出 Top-K 专家
+        topk_probs, topk_indices = torch.topk(probs, self.k, dim=-1)
+        # topk_probs: [B*S, k], topk_indices: [B*S, k]
+
+        # 3. 重新归一化 Top-K 权重，使其和为 1
+        topk_probs = topk_probs / topk_probs.sum(dim=-1, keepdim=True)
+
+        # 4. 分发到各专家计算（简单循环版，实际用分组批量处理）
+        output = torch.zeros_like(x_flat)
+        for i in range(self.k):
+            expert_idx = topk_indices[:, i]  # 每个 token 选的第 i 个专家
+            for e in range(self.num_experts):
+                mask = (expert_idx == e)
+                if mask.any():
+                    expert_out = self.experts[e](x_flat[mask])
+                    output[mask] += topk_probs[mask, i].unsqueeze(-1) * expert_out
+
+        return output.view(B, S, D)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 辅助负载均衡损失</h4>
+<p><pre><code class="language-python">def load_balancing_loss(router_probs, topk_indices, num_experts):
+    &quot;&quot;&quot;
+    router_probs: [B*S, E]  路由器输出的 softmax 概率
+    topk_indices: [B*S, k]  每个token选中的专家索引
+    &quot;&quot;&quot;
+    T = router_probs.shape[0]
+    # f_i: 每个专家实际被选中的频率
+    expert_mask = F.one_hot(topk_indices, num_experts).sum(dim=1)  # [T, E]
+    f = expert_mask.float().mean(dim=0)  # [E]
+    # P_i: 每个专家的平均路由概率
+    P = router_probs.mean(dim=0)  # [E]
+    # 辅助损失
+    aux_loss = num_experts * (f * P).sum()
+    return aux_loss</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 逐行解释</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>self.router = nn.Linear(d_model, num_experts, bias=False)</code>：门控路由器是一个无偏置的线性层，输出维度等于专家数。不加 bias 是因为 bias 会让某些专家天然获得加分，破坏均衡。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>F.softmax(logits, dim=-1)</code>：将 logits 转为概率分布。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>torch.topk(probs, self.k, dim=-1)</code>：返回概率最大的 $k$ 个值及其索引，这是稀疏激活的核心。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>topk_probs / topk_probs.sum(...)</code>：重新归一化，保证被选中专家权重之和为 1。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">循环分发部分是教学简化版，实际工程中用 <code>torch.scatter</code> 或 Expert Parallelism（专家并行）高效实现。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>load_balancing_loss</code> 中的 <code>f</code> 是离散的选中频率，<code>P</code> 是连续的平均概率，二者乘积在均匀分布时最小。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.1 路由器的 bias</h4>
+<p>大多数实现中路由器<strong>不加 bias</strong>。如果加了 bias，某些专家会获得恒定的加分，导致路由不均衡加剧。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.2 Top-K 后是否重新归一化</h4>
+<p>不同框架处理不同：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Switch Transformer（Top-1）</strong>：不重新归一化，直接用 softmax 概率作为权重</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Mixtral / DeepSeek（Top-2）</strong>：重新归一化，使权重和为 1</li></ul><br>这个细节直接影响输出尺度，看代码时务必确认。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.3 Token Dropping 与容量因子</h4>
+<p>在分布式训练中，每个专家被分配固定容量缓冲区。超出容量的 Token 被丢弃（输出直接为零）。这会导致信息损失，<code>capacity_factor</code> 需要权衡：太小丢 Token 多，太大浪费显存。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.4 辅助损失的权重 $\alpha$</h4>
+<p>$\alpha$ 太大（如 0.1）会过度强制均衡，损害模型性能；太小（如 0.001）则无法有效防止路由崩塌。常用值为 $0.01$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.5 梯度传播路径</h4>
+<p>只有被选中的专家在该步获得梯度。这意味着：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">如果某专家长期不被选中，它的参数永远不会更新（"死专家"问题）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">辅助损失通过 $P_i$ 项为路由器提供连续梯度，即使某专家未被选中，路由器对其的打分也会被调整</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.6 Expert Parallelism（专家并行）</h4></p>
+<p>当专家数量很多（如 64、256）时，单个 GPU 放不下所有专家。实际工程中采用 Expert Parallelism：将不同专家分布到不同 GPU 上，通过 All-to-All 通信将 Token 路由到对应 GPU。这是 MoE 工程实现的核心难点。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.1 Sparsely-Gated MoE Layer（Shazeer et al., 2017）</h4>
+<p>Google 的 Shazeer 等人首次将 MoE 引入大规模深度学习。他们在 LSTM 中插入 MoE 层，使用 Top-2 路由 + 软性负载均衡损失，在机器翻译任务上实现了 1000 倍参数容量提升，但计算量仅增加约 2 倍。这篇论文奠定了现代 MoE 的基本范式。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.2 Switch Transformer（Fedus et al., 2021）</h4>
+<p>Switch Transformer 将 Top-2 简化为 <strong>Top-1 路由</strong>（即"Switch"，每个 Token 只路由到 1 个专家），大幅简化了路由逻辑和通信开销。论文证明 Top-1 在相同计算预算下比 Top-2 更高效，并在 T5 基础上实现了 4-7 倍训练加速。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.3 GShard（Lepikhin et al., 2020）</h4>
+<p>GShard 将 MoE 扩展到 6000 亿参数，首次系统性地解决了 MoE 在大规模分布式训练中的工程问题，包括 Expert Parallelism、容量因子、Top-2 路由的负载均衡等。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.4 Mixtral 8x7B（Mistral AI, 2023）</h4>
+<p>Mixtral 是第一个被广泛使用的开源 MoE 大模型。它有 8 个专家，每次激活 2 个，总参数 46.7B，激活参数 12.9B。Mixtral 证明了 MoE 在开源生态中的可行性，性能媲美 LLaMA 2 70B 但推理速度快数倍。</p>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 专家数量 $E$ 的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$E$ 太少（如 2-4）：稀疏性不足，MoE 优势不明显</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$E$ 太多（如 256+）：路由器学习难度增大，通信开销剧增</li><li style="margin-bottom: 5px; color: var(--text-secondary);">经验值：8-64 个专家是常见范围。DeepSeek-V3 用了 256 个细粒度专家（配合共享专家）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.2 Top-K 中 $k$ 的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$k=1$（Switch）：最稀疏，计算最省，但路由敏感性强</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$k=2$：最常见，兼顾稀疏性和鲁棒性</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$k$ 越大，越接近 Dense 模型，MoE 优势递减</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 粒度与专家大小</h4>
+<p>每个专家的 FFN 隐藏维度 $d_{ff}$ 决定了单个专家的容量。在总参数预算固定时：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">专家多 + 每个专家小：路由更灵活，但单专家表达能力弱</li><li style="margin-bottom: 5px; color: var(--text-secondary);">专家少 + 每个专家大：单专家强，但路由组合少</li></ul><br>DeepSeekMoE 的创新正是将专家做细粒度化（更多更小的专家），见下一章。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.4 路由器噪声</h4>
+<p>部分实现（如 Shazeer 2017）在路由 logits 上加入高斯噪声：</p>
+<p>$$z = xW_g + \epsilon, \quad \epsilon \sim \mathcal{N}(0, \text{softplus}(x W_{\text{noise}}))$$</p>
+<p>噪声帮助探索更多路由组合，防止路由器过早收敛到固定模式。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "MoE 等于模型集成"</h4>
+<p>不是。模型集成（Ensemble）是多个完整模型独立训练、推理时全部运行后合并输出。MoE 是单一模型内部的路由机制，专家共享下层 Transformer 层，且每次只激活部分专家。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "总参数 = 激活参数"</h4>
+<p>混淆这两个概念是初学者最常见的错误。例如 Mixtral 8x7B：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>总参数</strong>：约 46.7B（所有专家参数之和）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>激活参数</strong>：约 12.9B（每次前向实际参与计算的参数）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">训练显存按总参数计算，推理 FLOPs 按激活参数计算</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "专家有明确的专业分工"</h4></p>
+<p>实际上，MoE 的专家分工是<strong>涌现</strong>的，不是人为指定的。路由器通过训练自动学习哪些 Token 应该分给哪个专家。虽然有时能观察到语义聚集（如某些专家偏好处理标点符号），但大多数专家的"专长"是难以用人类语言描述的。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 忽视负载均衡</h4>
+<p>不加辅助损失或 $\alpha$ 设太小，会导致路由崩塌：少数专家被反复选中，其余专家变成"死专家"永远不更新。这是 MoE 训练中最常见的失败模式。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.5 推理时 batch 太小</h4>
+<p>MoE 在大 batch 下效率高（多 Token 可并行分发到不同专家）。batch=1 时，每次只有 $k$ 个专家被激活，其余专家的参数占用显存但闲置，效率极低。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>MoE Sparse Routing Simulator</h3>
+            <p class="description">门控网络把输入 Token 分发给最合适的专家。点击不同的输入 Token，查看路由器是如何调整专家概率分配的。</p>
+
+            <div class="control-group">
+                <label>选择输入 Token 类型:</label>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-secondary moe-token-btn active" onclick="setMoeToken('math')">"微分积分"</button>
+                    <button class="btn btn-secondary moe-token-btn" onclick="setMoeToken('music')">"贝多芬交响曲"</button>
+                    <button class="btn btn-secondary moe-token-btn" onclick="setMoeToken('code')">"冒泡排序 Python"</button>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1.2fr; gap:15px; margin-top:20px;">
+                <div>
+                    <h5>专家组状态 (Top-2 激活):</h5>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <div class="vocab-tag" id="moe-e1">专家 1 (数学模型)</div>
+                        <div class="vocab-tag" id="moe-e2">专家 2 (文艺创作)</div>
+                        <div class="vocab-tag" id="moe-e3">专家 3 (编程逻辑)</div>
+                        <div class="vocab-tag" id="moe-e4">专家 4 (通用问答)</div>
+                    </div>
+                </div>
+                
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <div class="card math-block" style="background: rgba(255,255,255,0.015); border-color:var(--border);">
+                        <h5>路由器分配概率 (Router Log):</h5>
+                        <div id="moe-log" style="font-family:monospace; font-size:0.85rem; line-height:1.6;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            const moeData = {
+                "math": {
+                    probs: [0.75, 0.05, 0.02, 0.18],
+                    topk: [0, 3],
+                    log: "数学专家: 75%<br>通用专家: 18%<br><br><span style='color:var(--success)'>✔ 激活专家 1 和 专家 4，专家 2/3 处于休眠状态以节约算力。</span>"
+                },
+                "music": {
+                    probs: [0.03, 0.82, 0.05, 0.10],
+                    topk: [1, 3],
+                    log: "文艺专家: 82%<br>通用专家: 10%<br><br><span style='color:var(--success)'>✔ 激活专家 2 和 专家 4，专家 1/3 休眠。</span>"
+                },
+                "code": {
+                    probs: [0.12, 0.03, 0.78, 0.07],
+                    topk: [2, 0],
+                    log: "编程专家: 78%<br>数学专家: 12%<br><br><span style='color:var(--success)'>✔ 激活专家 3 和 专家 1，专家 2/4 休眠。</span>"
+                }
+            };
+
+            function setMoeToken(key) {
+                document.querySelectorAll('.moe-token-btn').forEach(btn => btn.classList.remove('active'));
+                event.target.classList.add('active');
+
+                const data = moeData[key];
+                
+                // Set expert tags
+                for(let i=0; i<4; i++) {
+                    const tag = document.getElementById(`moe-e${i+1}`);
+                    const isActive = data.topk.includes(i);
+                    const pct = (data.probs[i] * 100).toFixed(0);
+                    
+                    tag.innerHTML = `专家 ${i+1}: ${tag.textContent.split(':')[0].replace(/专家 \d+ \(/, '').replace(/\)/, '').trim()} (${pct}%)`;
+                    
+                    if (isActive) {
+                        tag.style.borderColor = 'var(--success)';
+                        tag.style.backgroundColor = 'rgba(16, 185, 129, 0.15)';
+                    } else {
+                        tag.style.borderColor = 'var(--border)';
+                        tag.style.backgroundColor = 'rgba(255,255,255,0.01)';
+                    }
+                }
+
+                document.getElementById('moe-log').innerHTML = data.log;
+            }
+
+            setMoeToken('math');
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

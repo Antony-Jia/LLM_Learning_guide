@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>22 MQA (Multi-Query Attention) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>22 MQA (Multi-Query Attention)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>在标准的 Transformer 解码器中，<strong>多头注意力（Multi-Head Attention, MHA）</strong> 是核心组件。每个注意力头都拥有自己独立的 Query、Key、Value 投影矩阵，这意味着在自回归生成（Autoregressive Decoding）过程中，模型需要为每一个头都缓存对应的 Key 和 Value 向量，即所谓的 <strong>KV Cache</strong>。</p>
+<p>随着模型规模和上下文长度的增长，KV Cache 的显存占用成为推理瓶颈。例如，一个 175B 参数的模型，在 batch size 为 1、序列长度为 2048 时，KV Cache 就要占用数 GB 显存；当 batch size 增大或序列更长时，显存压力急剧上升。更关键的是，<strong>自回归解码是内存带宽受限（Memory-Bandwidth Bound）的</strong>：每生成一个 token，都要把整个 KV Cache 从 HBM 读进 SRAM 做点积，而实际算力（FLOPS）往往没用满。KV Cache 越大，每步的读写开销越大，生成速度越慢。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p><strong>Multi-Query Attention (MQA)</strong> 由 Noam Shazeer 于 2019 年提出。其核心思想极其简洁：</p>
+<p>> <strong>所有 Query 头共享同一组 Key 和 Value 投影，只保留 Query 的多头性。</strong></p>
+<p>也就是说，模型仍然有 $H$ 个 Query 头，但只有 <strong>1 个</strong> Key 头和 <strong>1 个</strong> Value 头。这样 KV Cache 的体积直接缩减为原来的 $1/H$，极大降低了显存读写量，从而加速自回归生成。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>MHA (2017)</strong>：标准多头注意力，精度最高但 KV Cache 最大。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>MQA (2019)</strong>：首次提出共享 KV 以加速推理，但质量有所下降。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GQA (2023)</strong>：分组查询注意力，在 MHA 与 MQA 之间取得平衡，成为当前主流（LLaMA 2/3、Mistral 等均采用）。</li></ul>
+MQA 是"用精度换速度"的先驱，揭示了 <strong>推理阶段 KV Cache 才是瓶颈</strong> 这一关键洞察，为后续 GQA 奠定了基础。
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>KV 头数</th><th>KV Cache 大小</th><th>质量</th><th>速度</th><th>代表模型</th></tr></thead><tbody><tr><td>MHA</td><td>$H$</td><td>$2LHd_kBSb$</td><td>最高</td><td>最慢</td><td>GPT-2, BERT</td></tr><tr><td>MQA</td><td>$1$</td><td>$2Ld_kBSb$</td><td>略低</td><td>最快</td><td>PaLM, Falcon</td></tr><tr><td>GQA</td><td>$G$</td><td>$2LGd_kBSb$</td><td>接近 MHA</td><td>接近 MQA</td><td>LLaMA 2/3, Mistral</td></tr><tr><td>MLA</td><td>—</td><td>压缩表示</td><td>接近 MHA</td><td>快</td><td>DeepSeek-V2</td></tr></tbody></table>### MQA vs GQA
+<p>GQA 是 MQA 和 MHA 的插值。当 $G = 1$ 时 GQA 等价于 MQA，当 $G = H$ 时等价于 MHA。实践中 $G$ 通常取 $H/8$ 到 $H/4$，在质量几乎无损的情况下获得大部分加速。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">MQA vs MLA (Multi-head Latent Attention)</h4>
+<p>DeepSeek-V2 提出的 MLA 不直接共享 KV，而是把 KV 压缩到一个低维潜在向量，推理时再解压。MLA 在质量上更接近 MHA，但实现更复杂。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原论文</strong>：Shazeer, N. (2019). *Fast Transformer Decoding: One Write-Cache is All You Need*. arXiv:1911.02150.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GQA 论文</strong>：Ainslie, J. et al. (2023). *GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints*. arXiv:2305.13245.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>FlashAttention</strong>：Dao, T. et al. (2022). *FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness*. arXiv:2205.14135.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>vLLM</strong>：Kwon, W. et al. (2023). *Efficient Memory Management for Large Language Model Serving with PagedAttention*. arXiv:2309.06180.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>MLA</strong>：DeepSeek-AI. (2024). *DeepSeek-V2 Technical Report*. arXiv:2405.04434.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>实践参考</strong>：HuggingFace Transformers 中 <code>LlamaAttention</code> 的 <code>num_key_value_heads</code> 参数即 GQA/MQA 的控制开关，设为 1 即为 MQA。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>张量广播 (Broadcasting)</td><td>将单一通道的 Key/Value 沿 Head 轴隐式复制，与多头 Query 完成批内积</td></tr><tr><td>矩阵分块乘法</td><td>理解多头注意力中每个头独立做 $QK^T$ 的分块计算结构</td></tr><tr><td>softmax 归一化</td><td>注意力权重的归一化，使权重和为 1</td></tr><tr><td>缩放点积 (Scaled Dot-Product)</td><td>除以 $\sqrt{d_k}$ 控制点积方差，防止 softmax 饱和</td></tr><tr><td>KV Cache 显存建模</td><td>量化分析 KV Cache 大小随头数、序列长度、batch 的变化</td></tr></tbody></table>### 2.1 张量广播在 MQA 中的作用
+<p>在 MHA 中，$Q, K, V$ 的头维度 $H$ 完全一致，可以直接做批矩阵乘法。在 MQA 中，$K, V$ 的头维度为 1，而 $Q$ 的头维度为 $H$。计算时不需要真正复制 $K, V$，而是利用广播规则：在 Head 维度上，大小为 1 的张量会自动扩展为 $H$，从而与每个 Query 头分别做点积。这种"逻辑复制"避免了物理拷贝的开销。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 KV Cache 显存建模</h4>
+<p>设模型有 $L$ 层，每层 $H$ 个头，头维度 $d_k$，batch size 为 $B$，序列长度为 $S$，每个元素占 $b$ 字节（如 fp16 则 $b=2$）。</p>
+<p>MHA 的 KV Cache 大小：<br>$$\text{Mem}_{\text{MHA}} = 2 \times L \times H \times d_k \times B \times S \times b$$</p>
+<p>MQA 的 KV Cache 大小（KV 头数降为 1）：<br>$$\text{Mem}_{\text{MQA}} = 2 \times L \times 1 \times d_k \times B \times S \times b$$</p>
+<p>加速比（显存层面）：<br>$$\frac{\text{Mem}_{\text{MHA}}}{\text{Mem}_{\text{MQA}}} = H$$</p>
+<p>即 KV Cache 缩减为 $1/H$。对于 $H=32$ 的模型，这意味着 32 倍的 KV Cache 压缩。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 MHA 回顾</h4>
+<p>在标准 MHA 中，输入 $X \in \mathbb{R}^{B \times S \times d_{\text{model}}}$ 经过投影得到：<br>$$Q = X W_Q \in \mathbb{R}^{B \times S \times d_{\text{model}}}, \quad K = X W_K, \quad V = X W_V$$</p>
+<p>然后重塑为多头形式：<br>$$Q \in \mathbb{R}^{B \times H \times S \times d_k}, \quad K, V \in \mathbb{R}^{B \times H \times S \times d_k}$$</p>
+<p>其中 $d_{\text{model}} = H \times d_k$。每个头独立计算注意力：<br>$$\text{head}_h = \text{softmax}\left(\frac{Q_h K_h^T}{\sqrt{d_k}}\right) V_h$$</p>
+<p>拼接后经输出投影：<br>$$\text{MHA}(X) = \text{Concat}(\text{head}_1, \dots, \text{head}_H) W_O$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 MQA 的公式</h4>
+<p>MQA 的关键改变：$W_K$ 和 $W_V$ 的输出维度从 $d_{\text{model}}$ 降为 $d_k$（即只投影到 1 个头）。</p>
+<p>$$Q = X W_Q \in \mathbb{R}^{B \times S \times d_{\text{model}}}, \quad K = X W_K \in \mathbb{R}^{B \times S \times d_k}, \quad V = X W_V \in \mathbb{R}^{B \times S \times d_k}$$</p>
+<p>重塑为多头形式：<br>$$Q \in \mathbb{R}^{B \times H \times S \times d_k}, \quad K, V \in \mathbb{R}^{B \times 1 \times S \times d_k}$$</p>
+<p>注意力计算时，$K, V$ 沿 Head 轴广播为 $H$：<br>$$\text{head}_h = \text{softmax}\left(\frac{Q_h K^T}{\sqrt{d_k}}\right) V, \quad h = 1, 2, \dots, H$$</p>
+<p>注意这里所有头使用的 $K, V$ 是<strong>同一个</strong>。输出投影不变：<br>$$\text{MQA}(X) = \text{Concat}(\text{head}_1, \dots, \text{head}_H) W_O$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 参数量对比</h4>
+<table><thead><tr><th>组件</th><th>MHA 参数量</th><th>MQA 参数量</th></tr></thead><tbody><tr><td>$W_Q$</td><td>$d_{\text{model}} \times d_{\text{model}}$</td><td>$d_{\text{model}} \times d_{\text{model}}$</td></tr><tr><td>$W_K$</td><td>$d_{\text{model}} \times d_{\text{model}}$</td><td>$d_{\text{model}} \times d_k$</td></tr><tr><td>$W_V$</td><td>$d_{\text{model}} \times d_{\text{model}}$</td><td>$d_{\text{model}} \times d_k$</td></tr><tr><td>$W_O$</td><td>$d_{\text{model}} \times d_{\text{model}}$</td><td>$d_{\text{model}} \times d_{\text{model}}$</td></tr><tr><td>总计</td><td>$4 d_{\text{model}}^2$</td><td>$2 d_{\text{model}}^2 + 2 d_{\text{model}} d_k$</td></tr></tbody></table>由于 $d_k = d_{\text{model}} / H$，MQA 的注意力参数量约为 MHA 的 $1/2 + 1/H$，也有一定节省。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 为什么共享 KV 仍然有效？</h4>
+<p>直觉解释：Key 和 Value 的作用是提供"被检索的内容"和"检索到的信息"。多个 Query 头从不同子空间提出问题，但它们检索的"知识库"（Key/Value）可以是共享的——不同的头只是用不同的视角去查询同一份记忆。实验表明，共享 KV 对质量的影响远小于共享 Q 的影响。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <p>设模型配置：$d_{\text{model}} = 512$，$H = 8$，$d_k = 64$，$L = 6$ 层，$B = 1$，$S = 128$，fp16（$b=2$ 字节）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 KV Cache 显存对比</h4>
+<p><strong>MHA：</strong><br>$$\text{Mem} = 2 \times 6 \times 8 \times 64 \times 1 \times 128 \times 2 = 1{,}572{,}864 \text{ 字节} \approx 1.5 \text{ MB}$$</p>
+<p><strong>MQA：</strong><br>$$\text{Mem} = 2 \times 6 \times 1 \times 64 \times 1 \times 128 \times 2 = 196{,}608 \text{ 字节} \approx 0.19 \text{ MB}$$</p>
+<p>节省约 $1.5 / 0.19 \approx 8$ 倍，正好等于头数 $H = 8$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 注意力计算手算</h4>
+<p>假设 $d_k = 2$，某位置 Query 头 1 为 $Q_1 = [1.0, 0.5]$，共享 Key 为 $K = [[1.0, 0.0], [0.0, 1.0]]$，共享 Value 为 $V = [[2.0], [3.0]]$。</p>
+<p>点积：$Q_1 K^T = [1.0 \times 1.0 + 0.5 \times 0.0, \; 1.0 \times 0.0 + 0.5 \times 1.0] = [1.0, 0.5]$</p>
+<p>缩放（$\sqrt{d_k} = \sqrt{2} \approx 1.414$）：$[1.0/1.414, 0.5/1.414] \approx [0.707, 0.354]$</p>
+<p>softmax：$\text{exp}(0.707) \approx 2.028$，$\text{exp}(0.354) \approx 1.425$，总和 $3.453$。</p>
+<p>权重：$[2.028/3.453, 1.425/3.453] \approx [0.587, 0.413]$</p>
+<p>输出：$0.587 \times 2.0 + 0.413 \times 3.0 \approx 1.174 + 1.239 = 2.413$</p>
+<p>关键点：<strong>所有 8 个头都用这同一个 $K$ 和 $V$</strong>，只是各自的 $Q_h$ 不同，因此输出不同。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import math
+
+class MultiQueryAttention(nn.Module):
+    def __init__(self, d_model: int, num_heads: int):
+        super().__init__()
+        assert d_model % num_heads == 0
+        self.num_heads = num_heads
+        self.head_dim = d_model // num_heads
+        self.d_model = d_model
+
+        # Query 依旧保持多头投影：输出维度 = d_model = num_heads * head_dim
+        self.q_proj = nn.Linear(d_model, d_model, bias=False)
+        # Key 和 Value 只投影到 1 个头维度：输出维度 = head_dim
+        self.k_proj = nn.Linear(d_model, self.head_dim, bias=False)
+        self.v_proj = nn.Linear(d_model, self.head_dim, bias=False)
+        # 输出投影：把拼接后的多头结果映射回 d_model
+        self.o_proj = nn.Linear(d_model, d_model, bias=False)
+
+    def forward(self, x: torch.Tensor, kv_cache: tuple = None, use_cache: bool = False):
+        &quot;&quot;&quot;
+        x: [batch, seq_len, d_model]
+        kv_cache: (past_k, past_v) 可选，用于自回归解码
+        返回: output [batch, seq_len, d_model], new_kv_cache
+        &quot;&quot;&quot;
+        B, S, _ = x.shape
+
+        # 1. 投影
+        q = self.q_proj(x)                                    # [B, S, d_model]
+        k = self.k_proj(x)                                    # [B, S, head_dim]
+        v = self.v_proj(x)                                    # [B, S, head_dim]
+
+        # 2. 重塑为多头形状
+        # Query: 分成 H 个头
+        q = q.view(B, S, self.num_heads, self.head_dim)       # [B, S, H, d_k]
+        q = q.transpose(1, 2)                                 # [B, H, S, d_k]
+        # Key/Value: 只有 1 个头，但加一个 head 维度方便广播
+        k = k.view(B, S, 1, self.head_dim)                    # [B, S, 1, d_k]
+        k = k.transpose(1, 2)                                 # [B, 1, S, d_k]
+        v = v.view(B, S, 1, self.head_dim)                    # [B, S, 1, d_k]
+        v = v.transpose(1, 2)                                 # [B, 1, S, d_k]
+
+        # 3. KV Cache 拼接（自回归解码时）
+        if kv_cache is not None:
+            past_k, past_v = kv_cache
+            k = torch.cat([past_k, k], dim=2)                 # [B, 1, S_total, d_k]
+            v = torch.cat([past_v, v], dim=2)                 # [B, 1, S_total, d_k]
+
+        # 4. 广播：k, v 的 head 维度为 1，会自动广播到 H
+        #    torch.matmul / F.scaled_dot_product_attention 都支持广播
+        # q: [B, H, S, d_k], k: [B, 1, S_total, d_k] -&gt; 广播为 [B, H, S_total, d_k]
+        attn = F.scaled_dot_product_attention(q, k, v)        # [B, H, S, d_k]
+
+        # 5. 合并多头
+        attn = attn.transpose(1, 2).contiguous()              # [B, S, H, d_k]
+        attn = attn.view(B, S, self.d_model)                  # [B, S, d_model]
+
+        # 6. 输出投影
+        out = self.o_proj(attn)                               # [B, S, d_model]
+
+        if use_cache:
+            return out, (k, v)
+        return out</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">逐行解释要点</h4>
+<p>1. <strong><code>q_proj</code> 输出 <code>d_model</code></strong>：Query 仍需多头化，所以投影到完整维度。<br>2. <strong><code>k_proj</code> / <code>v_proj</code> 输出 <code>head_dim</code></strong>：这是 MQA 的核心——KV 只有一个头，参数量和缓存量都降为 $1/H$。<br>3. <strong><code>view(B, S, 1, head_dim)</code></strong>：给 KV 显式加一个大小为 1 的 Head 维度，使其形状为 <code>[B, 1, S, d_k]</code>，便于广播。<br>4. <strong><code>F.scaled_dot_product_attention</code></strong>：PyTorch 2.0+ 的融合算子，内部自动处理广播，且支持 FlashAttention 优化。<br>5. <strong>KV Cache 拼接</strong>：解码时把历史 KV 和当前步 KV 在序列维度拼接，注意 KV 的序列维度增长但 Head 维度始终为 1。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.1 投影维度</h4>
+<p><pre><code class="language-python">self.k_proj = nn.Linear(d_model, self.head_dim, bias=False)  # 不是 d_model！</code></pre><br>这是 MQA 最显眼的特征。如果看到 <code>k_proj</code> 输出维度是 <code>head_dim</code> 而非 <code>d_model</code>，基本可以判定是 MQA 或 GQA。GQA 则是 <code>num_kv_groups * head_dim</code>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.2 广播 vs 物理复制</h4>
+<p>有些实现会显式用 <code>expand</code> 或 <code>repeat</code> 把 KV 复制到 $H$ 份：<br><pre><code class="language-python">k = k.expand(-1, self.num_heads, -1, -1)  # 广播，不占额外显存</code></pre><br>而 <code>repeat</code> 会真正分配显存复制数据。高性能实现应避免 <code>repeat</code>，利用广播或融合 kernel。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.3 KV Cache 的 Head 维度</h4>
+<p>在 MHA 中，KV Cache 形状为 <code>[B, H, S, d_k]</code>；在 MQA 中为 <code>[B, 1, S, d_k]</code>。推理框架（如 vLLM、TensorRT-LLM）会根据这个维度差异分配显存，这是 MQA 加速的物理来源。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.4 输出投影不变</h4>
+<p><code>o_proj</code> 仍然是 <code>d_model -> d_model</code>，因为多头输出拼接后维度仍是 $H \times d_k = d_{\text{model}}$。不要误以为输出投影也要缩小。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.5 训练 vs 推理的差异</h4>
+<p>MQA 的加速主要体现在<strong>推理（自回归解码）</strong>阶段，因为此时 KV Cache 是瓶颈。训练阶段（prefill）通常序列并行度高，算力受限而非带宽受限，MQA 的加速效果不明显，甚至可能因表征能力下降而降低质量。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文</strong>：Noam Shazeer, *"Fast Transformer Decoding: One Write-Cache is All You Need"*, 2019 (Google)。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时代背景</strong>：2019 年，Transformer 在机器翻译中已占主流，但自回归解码速度慢。Shazeer 发现解码阶段的瓶颈不在计算而在显存带宽——每步都要搬运整个 KV Cache。他提出一个大胆假设：<strong>共享一份 KV 不会严重损害质量</strong>，并验证了这一假设。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>为什么提出这个方法</strong>：为了在不大幅牺牲模型质量的前提下，显著降低 KV Cache 的显存读写量，从而加速自回归生成。论文标题"One Write-Cache is All You Need"直接点明了核心：只需写一份 KV Cache。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 何时使用 MQA</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>推理优先</strong>的场景：对延迟敏感的在线服务，且可以接受轻微质量下降。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>长上下文</strong>场景：KV Cache 随序列长度线性增长，MQA 的收益更显著。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>边缘部署</strong>：显存极其有限的设备上，MQA 能让更多请求并发。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.2 质量损失的直觉</h4>
+<p>MQA 的质量下降主要来自 KV 表征能力减弱。实验显示：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">小模型（<1B）质量下降较明显。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">大模型（>10B）质量下降较小，因为大模型本身冗余度高，共享 KV 的影响被稀释。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">这也是为什么 GQA 更受欢迎——它可以在质量与速度间灵活调节。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 与 FlashAttention 的配合</h4></p>
+<p>FlashAttention 对 KV Cache 的访问模式有优化。MQA 减少了 KV 的体积，使得 FlashAttention 的 KV 分块可以加载更多 token，减少外层循环次数，进一步加速。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "MQA 减少了计算量"</h4>
+<p><strong>部分正确</strong>。MQA 减少了投影阶段的计算量（$W_K, W_V$ 变小），但注意力核心的 $QK^T$ 计算量不变（因为 $Q$ 仍是多头，每个头都要和 $K$ 做点积）。真正的收益来自<strong>减少了 KV Cache 的显存读写量</strong>，这是带宽瓶颈场景下的关键。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "MQA 和 GQA 是一回事"</h4>
+<p>不是。MQA 是 GQA 的极端特例（分组数 $G = 1$，即所有头共享一份 KV）。GQA 允许 $G$ 在 $1$ 到 $H$ 之间取值，$G = H$ 时退化为 MHA。MQA 是 $G = 1$ 的特例。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "共享 KV 意味着所有头输出相同"</h4>
+<p>错误。虽然 $K, V$ 相同，但每个头的 $Q_h$ 不同，因此 $Q_h K^T$ 不同，注意力权重不同，输出也不同。共享的是"被查询的知识库"，不是"查询的结果"。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 忽略 bias 的处理</h4>
+<p>有些实现保留 <code>bias=True</code>，有些设为 <code>False</code>。MQA 原论文和多数大模型实现使用 <code>bias=False</code>。检查代码时注意 <code>k_proj</code> 和 <code>v_proj</code> 的 bias 维度也应为 <code>head_dim</code> 而非 <code>d_model</code>。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>MQA Head Sharing Layout</h3>
+            <p class="description">多查询注意力（MQA）通过让所有 Query 头共享一个 Key/Value 头来缩减 KV Cache。点击头部连线，直观感受多对一的映射拓扑。</p>
+
+            <div style="display:flex; justify-content:center; gap:50px; margin-top:20px;">
+                <!-- Query heads -->
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                    <h5 style="color:var(--accent); text-align:center;">Query Heads</h5>
+                    <div class="vocab-tag" style="border-color:var(--accent);" id="q-h1">Q Head 1</div>
+                    <div class="vocab-tag" style="border-color:var(--accent);" id="q-h2">Q Head 2</div>
+                    <div class="vocab-tag" style="border-color:var(--accent);" id="q-h3">Q Head 3</div>
+                    <div class="vocab-tag" style="border-color:var(--accent);" id="q-h4">Q Head 4</div>
+                </div>
+
+                <!-- Sharing lines -->
+                <div style="display:flex; flex-direction:column; justify-content:center; align-items:center;">
+                    <div style="font-size:1.5rem; color:var(--text-muted);">⚡ 共享 ──▶</div>
+                </div>
+
+                <!-- Key Value heads -->
+                <div style="display:flex; flex-direction:column; justify-content:center; gap:20px;">
+                    <h5 style="color:var(--success); text-align:center;">KV Head</h5>
+                    <div class="vocab-tag" style="border-color:var(--success); font-weight:bold; background:rgba(16,185,129,0.1); padding:20px 10px;">Shared Key & Value</div>
+                </div>
+            </div>
+            
+            <div class="card math-block" style="margin-top:20px; background:rgba(255,255,255,0.015); font-size:0.85rem;">
+                <strong>显存节省计算：</strong><br>
+                相比标准的 Multi-Head Attention (MHA)，KV Cache 在生成时的读写显存占用直接降低为 <strong>1 / 4</strong>。对于上下文极其庞大的推理而言，MQA 极大地克服了内存带宽瓶颈（Memory Bandwidth Bound）。
+            </div>
+        </div>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

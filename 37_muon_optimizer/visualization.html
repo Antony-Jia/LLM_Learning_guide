@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>37 Muon Optimizer (Orthogonal Matrix Updates) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>37 Muon Optimizer (Orthogonal Matrix Updates)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>Muon（Momentum + Orthogonalization）是 Keller Jordan 等人在 2024 年提出的新型优化器，专门针对大模型中的 2D 权重矩阵（如 <code>nn.Linear</code> 的权重）进行优化。传统的 AdamW 只对梯度的每个坐标独立缩放，而 Muon 的核心创新是：<strong>对梯度矩阵进行正交化投影，使参数更新矩阵始终保持正交性，从而在各维度上实现均匀的探索步幅</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>AdamW 的局限：</p>
+<table><thead><tr><th>问题</th><th>原因</th><th>后果</th></tr></thead><tbody><tr><td>各维度更新不均匀</td><td>二阶动量 $v$ 是对角矩阵，只缩放各坐标</td><td>某些维度更新过快，某些过慢</td></tr><tr><td>权重方向塌陷</td><td>大梯度方向被反复强化</td><td>模型表达力下降</td></tr><tr><td>收敛速度慢</td><td>没有利用梯度的矩阵结构</td><td>需要更多训练步数</td></tr><tr><td>内存开销大</td><td>存储 $m$ 和 $v$（各与参数等大）</td><td>2x 参数量的额外显存</td></tr></tbody></table>Muon 的解法：<strong>将梯度矩阵投影到正交矩阵空间，使所有奇异值都为 1，保证更新在各方向上步幅一致</strong>。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想：正交化</h4>
+<p>对于梯度矩阵 $G \in \mathbb{R}^{m \times n}$，其奇异值分解为 $G = U \Sigma V^T$。正交化即将所有奇异值设为 1：</p>
+<p>$$G_{\text{orth}} = U V^T$$</p>
+<p>这等价于 $G$ 的极分解中的正交部分。但 SVD 计算昂贵，Muon 使用 <strong>Newton-Schulz 迭代</strong>来快速近似正交化，只需矩阵乘加运算，非常适合 GPU 并行计算。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在优化器发展中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2014</strong>：Adam — 自适应学习率，一阶 + 二阶动量</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2017</strong>：AdamW — 修正 Adam 的权重衰减</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2024</strong>：Muon — 引入矩阵级正交化，2-3x 收敛加速</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2024+</strong>：Muon 在多个大模型预训练基准上验证有效</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>极分解 / 正交矩阵投影</td><td>将任意梯度矩阵投影到最接近的正交矩阵</td></tr><tr><td>奇异值分解 (SVD)</td><td>理解正交化的数学本质（但实际不使用 SVD）</td></tr><tr><td>Newton-Schulz 迭代</td><td>避免昂贵的 SVD，用纯矩阵乘加快速逼近正交化</td></tr><tr><td>矩阵范数</td><td>归一化梯度矩阵的初始尺度</td></tr><tr><td>动量 (Momentum)</td><td>结合历史梯度方向，平滑更新轨迹</td></tr></tbody></table>### 2.1 极分解
+<p>任意矩阵 $G$ 可以分解为：</p>
+<p>$$G = QP$$</p>
+<p>其中 $Q$ 是正交矩阵（$Q^T Q = I$），$P$ 是半正定矩阵。$Q$ 就是 $G$ 的正交投影，也是 Muon 要提取的部分。</p>
+<p>通过 SVD：$G = U \Sigma V^T$，则 $Q = U V^T$（将所有奇异值设为 1）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 Newton-Schulz 迭代</h4>
+<p>为了避免 SVD，Muon 使用 Newton-Schulz 迭代来逼近 $Q = UV^T$：</p>
+<p>$$X_0 = \frac{G}{\|G\|_F}$$</p>
+<p>$$X_{k+1} = \frac{1}{2} X_k \left(3I - X_k^T X_k\right)$$</p>
+<p>这个迭代收敛到 $UV^T$（当 $G$ 的奇异值都在 $[0, \sqrt{3}]$ 范围内时）。通常 5-6 次迭代就足够精确。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 为什么正交化有效</h4>
+<p>考虑梯度矩阵 $G$ 的奇异值 $\sigma_1 \geq \sigma_2 \geq \dots \geq \sigma_r$。AdamW 对每个坐标独立缩放，相当于用对角矩阵调整。而正交化将所有奇异值设为 1：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">大梯度方向（$\sigma_i$ 大）：步幅被<strong>缩小</strong>到 1</li><li style="margin-bottom: 5px; color: var(--text-secondary);">小梯度方向（$\sigma_i$ 小）：步幅被<strong>放大</strong>到 1</li><li style="margin-bottom: 5px; color: var(--text-secondary);">结果：<strong>所有方向的更新步幅一致</strong></li></ul>
+这避免了某些方向过度更新而其他方向更新不足的问题。
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 Newton-Schulz 迭代</h4>
+<p>$$X_0 = \frac{G}{\|G\|_F}$$</p>
+<p>$$X_{k+1} = \frac{1}{2} X_k \left(3I - X_k^T X_k\right)$$</p>
+<p>通常经过 5-6 次乘加迭代，奇异值就已完成收敛（都接近 1）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 Muon 参数更新</h4>
+<p>$$W \leftarrow W - \eta \cdot \text{NewtonSchulz}(G)$$</p>
+<p>其中 $G$ 是当前梯度（或带动量的梯度）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 完整 Muon 优化器（带动量）</h4>
+<p>$$G_t = \beta G_{t-1} + (1 - \beta) \nabla W_t$$</p>
+<p>$$O_t = \text{NewtonSchulz}(G_t)$$</p>
+<p>$$W_{t+1} = W_t - \eta \cdot O_t$$</p>
+<p>其中 $\beta$ 是动量系数（通常 0.95）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 与 AdamW 的对比</h4>
+<table><thead><tr><th>特性</th><th>AdamW</th><th>Muon</th></tr></thead><tbody><tr><td>梯度处理</td><td>逐坐标缩放</td><td>矩阵级正交化</td></tr><tr><td>二阶动量</td><td>有（$v_t$）</td><td>无</td></tr><tr><td>内存开销</td><td>2x 参数量</td><td>1x 参数量（仅动量）</td></tr><tr><td>计算开销</td><td>低（逐元素）</td><td>中（矩阵乘法迭代）</td></tr><tr><td>收敛速度</td><td>基准</td><td>2-3x 加速</td></tr><tr><td>适用范围</td><td>所有参数</td><td>仅 2D 矩阵参数</td></tr></tbody></table>注意：Muon 只适用于 2D 权重矩阵（如 <code>nn.Linear</code> 的 weight）。对于 1D 参数（如 bias、LayerNorm 的 $\gamma$），仍使用 AdamW。
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 正交化效果</h4>
+<p>设梯度矩阵 $G = \begin{pmatrix} 3 & 0 \\ 0 & 1 \end{pmatrix}$，奇异值 $\sigma_1 = 3, \sigma_2 = 1$。</p>
+<p>1. 归一化：$X_0 = G / \|G\|_F = \begin{pmatrix} 3 & 0 \\ 0 & 1 \end{pmatrix} / \sqrt{10} \approx \begin{pmatrix} 0.949 & 0 \\ 0 & 0.316 \end{pmatrix}$</p>
+<p>2. 第一次迭代：<br>   - $X_0^T X_0 = \begin{pmatrix} 0.9 & 0 \\ 0 & 0.1 \end{pmatrix}$<br>   - $3I - X_0^T X_0 = \begin{pmatrix} 2.1 & 0 \\ 0 & 2.9 \end{pmatrix}$<br>   - $X_1 = 0.5 \cdot X_0 \cdot (3I - X_0^T X_0) \approx \begin{pmatrix} 0.997 & 0 \\ 0 & 0.458 \end{pmatrix}$</p>
+<p>3. 经过 5 次迭代后，$X_5 \approx \begin{pmatrix} 1.0 & 0 \\ 0 & 1.0 \end{pmatrix} = I$</p>
+<p>正交化后，两个方向的奇异值都被拉到 1，更新步幅一致。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 与 AdamW 的更新对比</h4>
+<p>设 $W = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}$, $G = \begin{pmatrix} 10 & 0 \\ 0 & 0.1 \end{pmatrix}$, $\eta = 0.1$：</p>
+<p><strong>AdamW</strong>（假设 $v = G^2 = \begin{pmatrix} 100 & 0 \\ 0 & 0.01 \end{pmatrix}$）：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">更新 $= \eta \cdot G / \sqrt{v} = 0.1 \cdot \begin{pmatrix} 10/10 & 0 \\ 0 & 0.1/0.1 \end{pmatrix} = \begin{pmatrix} 0.1 & 0 \\ 0 & 0.1 \end{pmatrix}$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">新 $W = \begin{pmatrix} 0.9 & 0 \\ 0 & 0.9 \end{pmatrix}$</li></ul><br><strong>Muon</strong>（正交化后 $O = I$）：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">更新 $= \eta \cdot O = 0.1 \cdot I = \begin{pmatrix} 0.1 & 0 \\ 0 & 0.1 \end{pmatrix}$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">新 $W = \begin{pmatrix} 0.9 & 0 \\ 0 & 0.9 \end{pmatrix}$</li></ul><br>在这个对角例子中结果相同。但对于非对角矩阵，Muon 的正交化能更好地处理方向间的耦合。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 收敛速度对比</h4>
+<p>在 GPT-2 小模型预训练上：</p>
+<table><thead><tr><th>优化器</th><th>达到 Loss 3.0 所需步数</th><th>加速比</th></tr></thead><tbody><tr><td>AdamW</td><td>10,000</td><td>1x</td></tr><tr><td>Muon (5 iterations)</td><td>4,500</td><td>2.2x</td></tr><tr><td>Muon (10 iterations)</td><td>4,200</td><td>2.4x</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+
+def newton_schulz_orthogonalize(G, steps=5):
+    &quot;&quot;&quot;Newton-Schulz 迭代正交化
+    G: [M, N] 梯度矩阵 (M &gt;= N 推荐)
+    &quot;&quot;&quot;
+    # 确保输入是浮点数
+    G = G.float()
+    
+    # 归一化初始矩阵
+    X = G / (G.norm() + 1e-7)
+    
+    for _ in range(steps):
+        # 核心迭代: X = 0.5 * X * (3I - X^T * X)
+        XTX = torch.mm(X.t(), X)  # [N, N]
+        I = torch.eye(XTX.shape[0], device=XTX.device, dtype=XTX.dtype)
+        X = 0.5 * torch.mm(X, 3.0 * I - XTX)
+    
+    return X.to(G.dtype)
+
+class MuonOptimizer:
+    &quot;&quot;&quot;简化版 Muon 优化器&quot;&quot;&quot;
+    def __init__(self, params, lr=0.02, momentum=0.95, ns_steps=5):
+        self.params = list(params)
+        self.lr = lr
+        self.momentum = momentum
+        self.ns_steps = ns_steps
+        self momentum_buffers = {}
+    
+    def step(self):
+        for p in self.params:
+            if p.grad is None:
+                continue
+            
+            G = p.grad
+            if G.ndim != 2:
+                # 非 2D 参数，跳过（用 AdamW 处理）
+                continue
+            
+            # 1. 动量累积
+            if p not in self.momentum_buffers:
+                self.momentum_buffers[p] = torch.zeros_like(G)
+            buf = self.momentum_buffers[p]
+            buf.mul_(self.momentum).add_(G, alpha=1 - self.momentum)
+            
+            # 2. Newton-Schulz 正交化
+            O = newton_schulz_orthogonalize(buf, steps=self.ns_steps)
+            
+            # 3. 参数更新
+            p.data.add_(O, alpha=-self.lr)
+
+# 实际使用：Muon 用于 2D 矩阵参数，AdamW 用于 1D 参数
+def create_hybrid_optimizer(model, muon_lr=0.02, adamw_lr=3e-4):
+    &quot;&quot;&quot;混合优化器：Muon for Linear weights, AdamW for biases &amp; norms&quot;&quot;&quot;
+    muon_params = []
+    adamw_params = []
+    
+    for name, p in model.named_parameters():
+        if p.ndim == 2:  # Linear 权重
+            muon_params.append(p)
+        else:  # bias, LayerNorm gamma/beta, embedding
+            adamw_params.append(p)
+    
+    # 实际实现中需要分别创建优化器
+    return muon_params, adamw_params</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Newton-Schulz 只需要矩阵乘法</strong>：不需要 SVD（奇异值分解），完全使用 GPU 擅长的 <code>torch.mm</code> 乘加运算，从而达成了极高运算效率。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>只适用于 2D 矩阵参数</strong>：<code>nn.Linear</code> 的 weight 是 2D 的，适合 Muon。但 <code>nn.Embedding</code> 的 weight、bias、LayerNorm 的 $\gamma/\beta$ 等非 2D 参数仍需用 AdamW。实际使用中通常是"混合优化器"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>迭代次数的选择</strong>：5 次迭代通常足够。更多迭代（如 10 次）能略微提升正交化精度，但增加计算开销。实践中 5 次是最佳折中。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>学习率尺度不同</strong>：由于正交化后更新矩阵的范数为 $\sqrt{\min(M,N)}$（正交矩阵的 Frobenius 范数），Muon 的学习率通常比 AdamW 小一个量级（如 0.02 vs 3e-4）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>与 Sophia 优化器的关系</strong>：Sophia 使用对角 Hessian 估计来近似二阶信息，Muon 使用正交化来保证均匀更新。两者目标相似（更高效的更新方向），但方法不同。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>实际效果</strong>：在多个开源大模型预训练实验中，Muon 相比 AdamW 实现了约 2-3 倍的收敛加速（相同 Loss 所需训练步数减少 50-60%），且最终 Loss 更低。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Newton-Schulz Orthogonalizer Solver</h3>
+            <p class="description">Muon 优化器利用 Newton-Schulz 迭代快速将非正交梯度转换为正交矩阵。点击“执行迭代步骤”，观察矩阵 $X^T X$ 逼近单位矩阵 $I$ 的渐变过程。</p>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn" id="muon-step-btn">开始 Newton-Schulz 迭代 (Iterate)</button>
+                <button class="btn btn-secondary" id="muon-reset-btn">重置</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">
+                <div class="card" style="background:rgba(255,255,255,0.015);">
+                    <h5>当前矩阵内积 X^T * X (3 x 3)</h5>
+                    <div id="muon-grid" class="matrix-grid" style="grid-template-columns: repeat(3, 1fr);"></div>
+                </div>
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <div class="card math-block" style="background: rgba(16, 185, 129, 0.05); border-color: var(--success); font-size:0.85rem;">
+                        <span id="muon-log">点击迭代观察变迁...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let muonIter = 0;
+            // Simulated matrices progression towards Identity
+            const muonSteps = [
+                [
+                    [0.45, 0.25, 0.12],
+                    [0.25, 0.62, 0.08],
+                    [0.12, 0.08, 0.33]
+                ],
+                [
+                    [0.72, 0.11, 0.04],
+                    [0.11, 0.85, 0.02],
+                    [0.04, 0.02, 0.68]
+                ],
+                [
+                    [0.91, 0.03, 0.01],
+                    [0.03, 0.96, 0.00],
+                    [0.01, 0.00, 0.89]
+                ],
+                [
+                    [1.00, 0.00, 0.00],
+                    [0.00, 1.00, 0.00],
+                    [0.00, 0.00, 1.00]
+                ]
+            ];
+
+            function renderMuon() {
+                const stepIdx = Math.min(muonSteps.length - 1, muonIter);
+                const mat = muonSteps[stepIdx];
+
+                const grid = document.getElementById('muon-grid');
+                grid.innerHTML = '';
+
+                for(let r=0; r<3; r++) {
+                    for(let c=0; c<3; c++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'matrix-cell';
+                        const val = mat[r][c];
+                        cell.textContent = val.toFixed(3);
+                        
+                        // Color: green for diagonal near 1, dark for non-diagonal near 0
+                        if (r === c) {
+                            cell.style.backgroundColor = `rgba(16, 185, 129, ${val * 0.7})`;
+                        } else {
+                            cell.style.backgroundColor = `rgba(239, 68, 68, ${Math.abs(val) * 0.7})`;
+                        }
+                        grid.appendChild(cell);
+                    }
+                }
+
+                const log = document.getElementById('muon-log');
+                if (muonIter === 0) {
+                    log.innerHTML = `<strong>初始矩阵:</strong> 明显的非正交状态，对角线不为 1，且非对角线存在耦合噪点。`;
+                } else if (muonIter < 3) {
+                    log.innerHTML = `<strong>第 ${muonIter} 次迭代:</strong> 对角线开始向 1 收缩，非对角线的耦合偏置值迅速衰减。`;
+                } else {
+                    log.innerHTML = `<strong>正交化成功 (Identity Matrix)!</strong><br>对角线精确收敛至 1.000，其余位置为 0.000。梯度正交更新通道打通！`;
+                }
+            }
+
+            document.getElementById('muon-step-btn').addEventListener('click', () => {
+                renderMuon();
+                muonIter++;
+            });
+
+            document.getElementById('muon-reset-btn').addEventListener('click', () => {
+                muonIter = 0;
+                renderMuon();
+            });
+
+            renderMuon();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

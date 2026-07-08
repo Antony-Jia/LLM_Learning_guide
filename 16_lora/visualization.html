@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>16 LoRA (Low-Rank Adaptation) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>16 LoRA (Low-Rank Adaptation)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>LoRA（Low-Rank Adaptation）是微软在 2021 年提出的参数高效微调方法（PEFT）。它的核心思想极其简洁：<strong>预训练大模型的权重在适应下游任务时，其更新量具有极低的"内在秩"（Intrinsic Rank），因此可以用两个低秩矩阵的乘积来近似完整的权重更新</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>全量微调一个 7B 参数的模型需要：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">存储完整的梯度（7B × 4 bytes = 28GB）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">存储 Adam 优化器状态（一阶 + 二阶动量，共 56GB）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">加上模型本身（14GB），总计约 <strong>98GB</strong> 显存</li></ul><br>LoRA 将可训练参数减少 99% 以上，使得同样的 7B 模型可以在单张 16GB 消费级显卡上微调。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想：低秩分解</h4>
+<p>假设原始权重 $W_0 \in \mathbb{R}^{d \times k}$ 是一个 $4096 \times 4096$ 的矩阵。全量微调需要学习一个同样大小的更新 $\Delta W$。LoRA 的洞察是：$\Delta W$ 可以被分解为：</p>
+<p>$$\Delta W = B \cdot A$$</p>
+<p>其中 $A \in \mathbb{R}^{r \times k}$, $B \in \mathbb{R}^{d \times r}$, $r \ll \min(d, k)$。当 $r = 8$ 时，参数量从 $d \times k = 16{,}777{,}216$ 降到 $r \times (d + k) = 65{,}536$，减少了 <strong>99.6%</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 LoRA 在 PEFT 生态中的位置</h4>
+<table><thead><tr><th>方法</th><th>可训练参数</th><th>额外推理开销</th><th>效果</th></tr></thead><tbody><tr><td>Full Fine-tuning</td><td>100%</td><td>无</td><td>最强</td></tr><tr><td>LoRA</td><td>0.1-1%</td><td>极小（可合并）</td><td>接近全量</td></tr><tr><td>Prefix Tuning</td><td>0.01%</td><td>略增（前缀长度）</td><td>略弱</td></tr><tr><td>Adapter</td><td>1-5%</td><td>增（额外层）</td><td>接近全量</td></tr><tr><td>BitFit (只调 bias)</td><td>0.01%</td><td>无</td><td>较弱</td></tr></tbody></table>LoRA 是<strong>性价比最高</strong>的选择：参数极少、效果接近全量微调、推理时可合并回原始权重（零额外开销）。
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>矩阵低秩分解</td><td>将大矩阵 $d \times k$ 拆分为 $d \times r$ 和 $r \times k$ 的乘积</td></tr><tr><td>矩阵秩与奇异值分解</td><td>理解为什么"内在秩"低意味着低秩近似可行</td></tr><tr><td>缩放因子 (Scaling)</td><td>控制低秩增量对原始模型的影响强度</td></tr><tr><td>零初始化与训练稳定性</td><td>理解为什么 $B$ 初始化为零保证训练开始时不破坏原模型</td></tr></tbody></table>### 2.1 低秩近似的数学基础
+<p>对于任意矩阵 $W \in \mathbb{R}^{d \times k}$，其奇异值分解为 $W = U \Sigma V^T$。如果前 $r$ 个奇异值包含了大部分能量，则截断 SVD 给出最优秩 $r$ 近似：</p>
+<p>$$W_r = U_r \Sigma_r V_r^T$$</p>
+<p>LoRA 的假设是：预训练权重已经很好，微调时需要的更新 $\Delta W$ 的"有效秩"很低，即 $\Delta W$ 可以被低秩矩阵很好地近似。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 缩放因子的作用</h4>
+<p>LoRA 的更新公式中有一个缩放因子 $\alpha / r$：</p>
+<p>$$h = W_0 x + \frac{\alpha}{r} B A x$$</p>
+<p>这个因子的作用是<strong>解耦秩 $r$ 和更新幅度</strong>。当增大 $r$ 时，$BA$ 的参数更多、表达能力更强，但如果不缩放，更新幅度也会变大。通过除以 $r$，保证了不同 $r$ 下的初始更新幅度大致一致。$\alpha$ 通常设为 $r$ 的 2 倍（即 $\alpha / r = 2$）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 零初始化的妙处</h4>
+<p>$B$ 初始化为零矩阵意味着训练开始时 $\Delta W = BA = 0$，模型输出与原始模型完全一致。这保证了：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">微调的起点是预训练模型本身，不会因为随机初始化的 $\Delta W$ 破坏已有能力。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">梯度可以正常回传到 $A$（因为 $A$ 是非零的高斯初始化），训练可以正常启动。</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 LoRA 前向传播</h4>
+<p>$$h = W_0 x + \Delta W x = W_0 x + \frac{\alpha}{r} B A x$$</p>
+<p>其中：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$W_0 \in \mathbb{R}^{d \times k}$：冻结的预训练权重</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$B \in \mathbb{R}^{d \times r}$：可训练，初始化为零</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$A \in \mathbb{R}^{r \times k}$：可训练，高斯初始化</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\alpha$：缩放超参数</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$r$：秩，通常 $r \in \{4, 8, 16, 32\}$</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 参数量对比</h4></p>
+<table><thead><tr><th>配置</th><th>原始参数量</th><th>LoRA 参数量 ($r=8$)</th><th>压缩比</th></tr></thead><tbody><tr><td>$4096 \times 4096$</td><td>16,777,216</td><td>65,536</td><td>99.6%</td></tr><tr><td>$4096 \times 12288$ (FFN)</td><td>50,331,648</td><td>131,072</td><td>99.7%</td></tr><tr><td>整个 7B 模型</td><td>~7B</td><td>~18M (r=8, all layers)</td><td>99.7%</td></tr></tbody></table>### 3.3 反向传播梯度
+<p>对 $A$ 和 $B$ 的梯度：</p>
+<p>$$\frac{\partial \mathcal{L}}{\partial A} = \frac{\alpha}{r} B^T \frac{\partial \mathcal{L}}{\partial h} x^T$$</p>
+<p>$$\frac{\partial \mathcal{L}}{\partial B} = \frac{\alpha}{r} \frac{\partial \mathcal{L}}{\partial h} (A x)^T$$</p>
+<p>注意 $W_0$ 不需要梯度（冻结），所以反向传播的计算量也大幅减少。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 推理时的权重合并</h4>
+<p>训练完成后，可以将 LoRA 权重合并回原始权重：</p>
+<p>$$W_{\text{merged}} = W_0 + \frac{\alpha}{r} B A$$</p>
+<p>合并后推理时与原始模型完全一致，<strong>没有任何额外延迟</strong>。这是 LoRA 相比 Adapter 等方法的重要优势。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 参数量计算</h4>
+<p>以 LLaMA-7B 的注意力投影层为例，$d = 4096$：</p>
+<table><thead><tr><th>秩 $r$</th><th>$A$ 参数</th><th>$B$ 参数</th><th>LoRA 总参数</th><th>压缩比</th></tr></thead><tbody><tr><td>4</td><td>16,384</td><td>16,384</td><td>32,768</td><td>99.8%</td></tr><tr><td>8</td><td>32,768</td><td>32,768</td><td>65,536</td><td>99.6%</td></tr><tr><td>16</td><td>65,536</td><td>65,536</td><td>131,072</td><td>99.2%</td></tr><tr><td>64</td><td>262,144</td><td>262,144</td><td>524,288</td><td>96.9%</td></tr></tbody></table>### 4.2 前向计算示例
+<p>设 $x = [1.0, 2.0]$, $W_0 = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}$, $r=1$, $A = [0.5, -0.3]$, $B = \begin{pmatrix} 0.4 \\ 0.2 \end{pmatrix}$, $\alpha = 2$：</p>
+<p>1. 原始输出：$W_0 x = [1.0, 2.0]$<br>2. LoRA 增量：$\frac{2}{1} \cdot B \cdot (A x) = 2 \cdot \begin{pmatrix} 0.4 \\ 0.2 \end{pmatrix} \cdot (0.5 \times 1.0 + (-0.3) \times 2.0) = 2 \cdot \begin{pmatrix} 0.4 \\ 0.2 \end{pmatrix} \cdot (-0.1) = \begin{pmatrix} -0.08 \\ -0.04 \end{pmatrix}$<br>3. 最终输出：$[1.0 - 0.08, 2.0 - 0.04] = [0.92, 1.96]$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 训练初始状态</h4>
+<p>训练第 0 步（$B = 0$）：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\Delta W = B \cdot A = 0$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$h = W_0 x + 0 = W_0 x$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">输出与原始模型完全一致</li></ul><br>训练第 1 步后（$B$ 被梯度更新）：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\Delta W = B_1 \cdot A$ 不再为零</li><li style="margin-bottom: 5px; color: var(--text-secondary);">模型开始适应下游任务</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class LoRALinear(nn.Module):
+    &quot;&quot;&quot;LoRA 包装的 Linear 层&quot;&quot;&quot;
+    def __init__(self, in_features, out_features, r=8, alpha=16):
+        super().__init__()
+        self.r = r
+        self.scaling = alpha / r
+        
+        # 冻结的原始权重
+        self.pretrained = nn.Linear(in_features, out_features, bias=False)
+        self.pretrained.weight.requires_grad = False
+        
+        # 可训练低秩矩阵
+        # A: 高斯初始化, B: 零初始化
+        self.lora_A = nn.Parameter(torch.randn(r, in_features) * 0.01)
+        self.lora_B = nn.Parameter(torch.zeros(out_features, r))
+        
+    def forward(self, x):
+        # 原始输出 + LoRA 低秩更新
+        base_out = self.pretrained(x)
+        # 利用结合律：先算 x @ A^T (降维到 r)，再算 @ B^T (升维回 d)
+        # 这样中间结果只有 r 维，极大节约内存
+        lora_out = (x @ self.lora_A.t() @ self.lora_B.t()) * self.scaling
+        return base_out + lora_out
+    
+    def merge_weights(self):
+        &quot;&quot;&quot;训练后将 LoRA 权重合并回原始权重&quot;&quot;&quot;
+        self.pretrained.weight.data += self.scaling * (
+            self.lora_B @ self.lora_A
+        )
+
+# 应用到 Transformer 模型
+def apply_lora_to_model(model, r=8, alpha=16, target_modules=None):
+    &quot;&quot;&quot;将模型中的 Linear 层替换为 LoRALinear&quot;&quot;&quot;
+    if target_modules is None:
+        target_modules = [&#x27;q_proj&#x27;, &#x27;k_proj&#x27;, &#x27;v_proj&#x27;, &#x27;o_proj&#x27;]
+    
+    for name, module in model.named_modules():
+        if any(tm in name for tm in target_modules):
+            parent, child_name = get_parent_module(model, name)
+            original = getattr(parent, child_name)
+            lora_layer = LoRALinear(
+                original.in_features, original.out_features,
+                r=r, alpha=alpha
+            )
+            lora_layer.pretrained.weight.data = original.weight.data
+            setattr(parent, child_name, lora_layer)</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>$B$ 的零初始化</strong>：这是 LoRA 稳定性的关键。如果 $B$ 也随机初始化，训练开始时 $\Delta W \neq 0$，会立即破坏预训练模型的能力。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>矩阵乘法结合律的利用</strong>：先算 $x A^T$（将维度从 $k$ 降到 $r$），再乘 $B^T$（从 $r$ 升到 $d$）。中间结果只有 $r$ 维，内存开销极小。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>通常只应用于注意力投影</strong>：实践中，LoRA 一般只加在 $W_Q, W_K, W_V, W_O$ 上，不加在 FFN 层。这是因为注意力投影是任务适配的关键路径。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>秩 $r$ 的选择</strong>：$r = 8$ 是最常用的默认值。简单任务 $r = 4$ 即可，复杂任务（如代码生成）可能需要 $r = 32$ 或 $64$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>推理时合并</strong>：<code>merge_weights()</code> 后 LoRA 层等价于普通 Linear 层，无任何额外推理开销。这是 LoRA 相比 Adapter 的核心优势。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>与 QLoRA 的关系</strong>：QLoRA = 4-bit 量化基模型 + LoRA 微调，进一步降低显存需求，使 65B 模型可在单张 48GB 显卡上微调。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>LoRA Rank Simulator</h3>
+            <p class="description">调节 Rank 秩 $r$ 和缩放因子 $\alpha$，查看低秩分解矩阵 A 与 B 乘积是如何逼近庞大的 $\Delta W$ 更新的。</p>
+
+            <div class="control-grid-3">
+                <div class="control-group">
+                    <label for="lr-rank">Rank (r): <span id="lr-rank-val">4</span></label>
+                    <input type="range" id="lr-rank" min="2" max="8" step="2" value="4">
+                </div>
+                <div class="control-group">
+                    <label for="lr-alpha">Scaling Alpha (α): <span id="lr-alpha-val">8</span></label>
+                    <input type="range" id="lr-alpha" min="2" max="16" step="2" value="8">
+                </div>
+                <div class="control-group">
+                    <label>参数对比 (4096d):</label>
+                    <div id="lr-param-ratio" style="font-family:monospace; color:var(--success); font-size:0.8rem; margin-top:8px;"></div>
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:15px; margin-top:20px;">
+                <div>
+                    <h5 style="color:var(--accent); margin-bottom:10px;">LoRA 增量矩阵 ΔW (BA × α/r)</h5>
+                    <div id="lr-matrix-grid" class="matrix-grid" style="grid-template-columns: repeat(4, 1fr);"></div>
+                </div>
+                <div style="display:flex; flex-direction:column; justify-content:center;">
+                    <div class="card math-block" style="background: rgba(255,255,255,0.015);">
+                        <h5>运行表现分析:</h5>
+                        <p id="lr-log" style="font-size:0.85rem; line-height:1.5; color:var(--text-secondary);"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function runLoraSim() {
+                const r = parseInt(document.getElementById('lr-rank').value);
+                const alpha = parseInt(document.getElementById('lr-alpha').value);
+                
+                document.getElementById('lr-rank-val').textContent = r;
+                document.getElementById('lr-alpha-val').textContent = alpha;
+
+                // Parameter count calculations
+                const dim = 4096;
+                const base_params = dim * dim;
+                const lora_params = 2 * r * dim;
+                const saved_pct = (100 * (1 - lora_params / base_params)).toFixed(4);
+                document.getElementById('lr-param-ratio').innerHTML = `仅需训练: ${saved_pct}%<br>参数量: ${lora_params}`;
+
+                // Simulation: build a simulated 4x4 matrix representing ΔW = B * A * scaling
+                // Generate a dummy B (4xr) and A (rx4)
+                const scaling = alpha / r;
+                const deltaW = [];
+                for(let i=0; i<4; i++) {
+                    deltaW[i] = [];
+                    for(let j=0; j<4; j++) {
+                        let dot = 0;
+                        for(let k=0; k<r; k++) {
+                            // Seeded weights based on positions
+                            const b_val = Math.sin(i * k + 1);
+                            const a_val = Math.cos(j * k + 2);
+                            dot += b_val * a_val;
+                        }
+                        deltaW[i][j] = dot * scaling * 0.1; // scale down for visual rendering
+                    }
+                }
+
+                // Render grid
+                const grid = document.getElementById('lr-matrix-grid');
+                grid.innerHTML = '';
+                for(let r_idx=0; r_idx<4; r_idx++) {
+                    for(let c_idx=0; c_idx<4; c_idx++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'matrix-cell';
+                        const val = deltaW[r_idx][c_idx];
+                        cell.textContent = val.toFixed(2);
+                        
+                        // color intensity
+                        const intensity = Math.min(1.0, Math.abs(val));
+                        cell.style.backgroundColor = val < 0 
+                            ? `rgba(59, 130, 246, ${intensity * 0.7})` 
+                            : `rgba(16, 185, 129, ${intensity * 0.7})`;
+                        grid.appendChild(cell);
+                    }
+                }
+
+                // Log
+                document.getElementById('lr-log').innerHTML = `
+                    当 $\alpha / r$ 比值为 <strong>${scaling.toFixed(1)}</strong> 时：<br><br>
+                    低秩更新被放大了 <strong>${scaling.toFixed(1)}</strong> 倍。<br><br>
+                    <strong>注意：</strong>增大 Rank $r$ 可以捕捉更复杂的下游特征，但会增加参数；适当调节 $\alpha$ 可在不重训的情况下调整低秩权重的贡献比例。
+                `;
+            }
+
+            document.getElementById('lr-rank').addEventListener('input', runLoraSim);
+            document.getElementById('lr-alpha').addEventListener('input', runLoraSim);
+            runLoraSim();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

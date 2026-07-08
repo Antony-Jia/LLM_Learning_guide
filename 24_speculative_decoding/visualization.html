@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>24 Speculative Decoding (投机解码) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>24 Speculative Decoding (投机解码)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>大语言模型（LLM）的自回归推理有一个根本性矛盾：<strong>每生成一个 token，都要把整个模型权重和 KV Cache 从显存读进计算核</strong>，但每个 token 只产生极少量的有效计算。这导致推理是<strong>内存带宽受限（Memory-Bandwidth Bound）</strong>的——GPU 的算力（TFLOPS）远未用满，瓶颈在于数据搬运。</p>
+<p>具体而言，在 decode 阶段，batch size 通常较小（如 1~8），每步只处理 1 个 token，矩阵向量乘法（GEMV）的计算强度（Arithmetic Intensity = FLOPs / Bytes）极低，GPU 大量时间在等数据从 HBM 搬到 SRAM。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p><strong>投机解码（Speculative Decoding）</strong> 的灵感来自 CPU 的投机执行（Speculative Execution）：</p>
+<p>> 用一个<strong>小模型（Draft Model，草稿模型）</strong>快速串行生成 $K$ 个候选 token，然后把这 $K$ 个 token <strong>一次性并行</strong>送入<strong>大模型（Target Model，目标模型）</strong>进行验证。大模型一次前向就能评估所有候选 token，相当于"批量解码"。</p>
+<p>关键洞察：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">小模型参数少，生成 $K$ 个 token 的总时间可能和大模型做 1 次前向差不多。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">大模型一次前向可以并行处理 $K+1$ 个位置（用 KV Cache），计算密度高得多，算力利用率提升。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">通过精心设计的<strong>接受/拒绝采样</strong>，可以保证最终输出分布与大模型单独采样<strong>完全一致</strong>——即"无损加速"。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4></p>
+<p>投机解码是<strong>推理系统优化</strong>的里程碑，属于"不改模型、只改推理流程"的加速方法：</p>
+<p><pre><code class="language-text">量化 (INT8/INT4) ──► KV Cache 优化 (MQA/GQA) ──► PagedAttention ──► 投机解码
+  压缩权重            压缩缓存              显存管理          计算调度</code></pre></p>
+<p>它由 Google（Chen et al., 2023）和 DeepMind（Leviathan et al., 2023）在 2022-2023 年几乎同时提出，迅速被集成进 vLLM、TensorRT-LLM 等推理框架。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>原理</th><th>无损？</th><th>加速比</th><th>额外需求</th></tr></thead><tbody><tr><td>量化</td><td>降低权重精度</td><td>有损</td><td>2-4x</td><td>量化校准</td></tr><tr><td>MQA/GQA</td><td>压缩 KV Cache</td><td>轻微有损</td><td>2-8x（KV）</td><td>修改模型结构</td></tr><tr><td>投机解码</td><td>小模型猜测+大模型验证</td><td><strong>无损</strong></td><td>1.5-3x</td><td>额外小模型</td></tr><tr><td>投机解码+GQA</td><td>组合</td><td>无损</td><td>叠加</td><td>小模型 + GQA</td></tr><tr><td>Medusa</td><td>多头并行预测</td><td>无损</td><td>2-3x</td><td>训练额外头</td></tr><tr><td>Lookahead Decoding</td><td>n-gram 并行</td><td>无损</td><td>1.5-2x</td><td>无额外模型</td></tr></tbody></table>### 投机解码 vs 量化
+<p>量化改模型权重（有损但通用），投机解码不改模型（无损但需额外小模型）。两者可叠加使用。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">投机解码 vs Medusa</h4>
+<p>Medusa 在大模型上额外训练多个"预测头"并行预测未来多个 token，省去独立小模型，但需要训练额外参数且预测头数量有限。投机解码更通用但需维护两个模型。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文 1</strong>：Leviathan et al. (2023). *Fast Inference from Transformers via Speculative Decoding*. ICML 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文 2</strong>：Chen et al. (2023). *Accelerating Large Language Model Decoding with Speculative Sampling*. arXiv:2302.01318.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Medusa</strong>：Cai et al. (2024). *Medusa: Simple LLM Inference Acceleration Framework with Multiple Decoding Heads*. arXiv:2401.10774.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>EAGLE</strong>：Li et al. (2024). *EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty*. arXiv:2401.15077.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Lookahead Decoding</strong>：Fu et al. (2024). *Break the Sequential Dependency of LLM Inference via Lookahead Decoding*. arXiv:2402.02057.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>vLLM 投机解码实现</strong>：vLLM 0.4+ 支持 <code>--speculative-model</code> 参数启用投机解码。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>TensorRT-LLM</strong>：NVIDIA 推理框架内置投机解码支持，文档见 NVIDIA Developer 页面。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Self-Speculative Decoding</strong>：用同一模型的不同层做 draft，省去独立小模型。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>拒绝采样 (Rejection Sampling)</td><td>判定大模型是否接受小模型生成的候选 token</td></tr><tr><td>均匀分布采样</td><td>生成随机数 $r \sim U(0,1)$ 用于接受判定</td></tr><tr><td>概率分布归一化</td><td>拒绝后从残差分布重新采样</td></tr><tr><td>期望加速比分析</td><td>计算平均接受 token 数与理论加速上限</td></tr><tr><td>自回归条件概率</td><td>理解 token 序列的联合概率分解</td></tr></tbody></table>### 2.1 拒绝采样回顾
+<p>经典拒绝采样：要从分布 $q$（难以直接采样）采样，借助易采样的分布 $p$（满足 $p(x) \ge 0$ 且存在常数 $M$ 使 $q(x) \le M \cdot p(x)$）：<br>1. 从 $p$ 采样 $x \sim p$。<br>2. 以概率 $q(x) / (M \cdot p(x))$ 接受 $x$，否则拒绝重采。</p>
+<p>投机解码的接受准则正是拒绝采样的变体，其中 $M=1$（因为概率分布最大值为 1），接受概率为 $\min(1, q(x)/p(x))$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 为什么能保证无损</h4>
+<p>关键定理：经过"接受/拒绝 + 残差重采样"后，最终输出的 token 分布恰好等于大模型的分布 $q$。证明思路：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">接受 $x$ 的概率：$p(x) \cdot \min(1, q(x)/p(x)) = \min(p(x), q(x))$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">拒绝后从残差 $\text{norm}(\max(0, q - p))$ 采样得到 $x$ 的概率：$(1 - \sum_z \min(p(z), q(z))) \cdot \frac{\max(0, q(x)-p(x))}{\sum_z \max(0, q(z)-p(z))}$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">利用 $\sum_z \min(p(z),q(z)) + \sum_z \max(0, q(z)-p(z)) = 1$，可证两者之和 $= q(x)$。</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 期望接受长度</h4></p>
+<p>设小模型与大模型在每个位置的分布有"匹配度" $\alpha = \sum_x \min(p(x), q(x))$（即单步接受概率）。则 $K$ 个候选 token 的期望接受数（含第一个被拒绝的 token 会被替换）为：<br>$$\mathbb{E}[\text{accepted}] = \frac{1 - \alpha^{K+1}}{1 - \alpha}$$</p>
+<p>当 $\alpha$ 接近 1（小模型很准）时，期望接受数接近 $K+1$；当 $\alpha$ 较低时，加速有限。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 符号定义</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$p(x)$：小模型（Draft）在当前上下文下输出 token $x$ 的概率。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$q(x)$：大模型（Target）在相同上下文下输出 token $x$ 的概率。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$K$：小模型一次生成的候选 token 数（草稿长度）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$r \sim U(0,1)$：均匀分布随机数。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 接受判定准则</h4>
+<p>对小模型生成的第 $i$ 个候选 token $x_i$：</p>
+<p>1. 采样 $r \sim U(0, 1)$。<br>2. 计算 $A = \min\left(1, \frac{q(x_i)}{p(x_i)}\right)$。<br>3. 若 $r \le A$，<strong>接受</strong> $x_i$，继续验证 $x_{i+1}$。<br>4. 若 $r > A$，<strong>拒绝</strong> $x_i$，丢弃 $x_i$ 及其后所有候选，并从残差分布采样一个替代 token。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 残差重采样</h4>
+<p>拒绝时，构造残差分布：<br>$$p'(x) = \max\left(0, \, q(x) - p(x)\right)$$</p>
+<p>归一化后采样：<br>$$x_{\text{new}} \sim \frac{p'(x)}{\sum_z p'(z)}$$</p>
+<p>这个 $x_{\text{new}}$ 作为该位置的最终输出，然后从大模型在此位置的 KV Cache 继续解码。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 全部接受时的 bonus token</h4>
+<p>如果 $K$ 个候选全部被接受，大模型在验证最后一个位置时还会输出一个额外的概率分布 $q_{K+1}$，可以直接从中采样一个"bonus token"——相当于免费多得一个 token。因此最多一次生成 $K+1$ 个 token。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 加速比分析</h4>
+<p>设大模型单步时间为 $T_b$，小模型单步时间为 $T_s$（通常 $T_s \ll T_b$），大模型并行验证 $K$ 个 token 的时间约 $T_b$（一次前向）。</p>
+<p>每轮（一轮 = 小模型生成 $K$ 个 + 大模型验证一次）的期望产出 token 数：<br>$$\mathbb{E}[\text{tokens per round}] = \mathbb{E}[\text{accepted}] + \alpha^K \cdot 1 \quad (\text{bonus token 仅在全接受时获得})$$</p>
+<p>近似地，若平均接受 $\mu$ 个 token，则加速比：<br>$$\text{Speedup} \approx \frac{\mu \cdot T_b}{T_b + K \cdot T_s}$$</p>
+<p>当 $T_s \ll T_b$ 且 $\mu$ 接近 $K$ 时，加速比接近 $\mu$。实践中常见 1.5x~3x 加速。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.6 修正版投机解码（Modified Speculative Decoding）</h4>
+<p>上述方法要求小模型和大模型用<strong>相同的 tokenizer</strong>（否则 $p, q$ 定义在不同词表上无法比较）。若 tokenizer 不同，需要用"投机采样"的变体或对齐词表。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 单步接受判定</h4>
+<p>小模型生成候选词"学习"，$p(\text{学习}) = 0.6$，大模型 $q(\text{学习}) = 0.8$。</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$A = \min(1, 0.8/0.6) = \min(1, 1.33) = 1.0$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">任何 $r \in [0,1]$ 都满足 $r \le 1.0$，<strong>必定接受</strong>。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">直觉：大模型比小模型更倾向于这个词，当然接受。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 单步拒绝</h4>
+<p>小模型生成"游戏"，$p(\text{游戏}) = 0.7$，大模型 $q(\text{游戏}) = 0.3$。</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$A = \min(1, 0.3/0.7) = 0.428$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">采样 $r = 0.6 > 0.428$，<strong>拒绝</strong>。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">残差分布：$p'(x) = \max(0, q(x) - p(x))$。</li></ul>  - 对"游戏"：$\max(0, 0.3 - 0.7) = 0$。
+  - 对"学习"：$\max(0, 0.5 - 0.1) = 0.4$（假设 $q(\text{学习})=0.5, p(\text{学习})=0.1$）。
+  - 对"阅读"：$\max(0, 0.2 - 0.2) = 0$。
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">归一化：$p'(\text{学习}) = 0.4 / 0.4 = 1.0$，从残差采样得"学习"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">最终该位置输出"学习"，与大模型分布一致。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 多步序列示例</h4>
+<p>设 $K = 4$，小模型生成 <code>["我", "爱", "北京", "天安门"]</code>。</p>
+<table><thead><tr><th>步</th><th>候选</th><th>$p$</th><th>$q$</th><th>$A$</th><th>$r$</th><th>结果</th></tr></thead><tbody><tr><td>1</td><td>我</td><td>0.9</td><td>0.85</td><td>0.944</td><td>0.3</td><td>接受</td></tr><tr><td>2</td><td>爱</td><td>0.8</td><td>0.7</td><td>0.875</td><td>0.5</td><td>接受</td></tr><tr><td>3</td><td>北京</td><td>0.6</td><td>0.5</td><td>0.833</td><td>0.9</td><td><strong>拒绝</strong></td></tr><tr><td>4</td><td>天安门</td><td>—</td><td>—</td><td>—</td><td>—</td><td>丢弃</td></tr></tbody></table>- 步 3 被拒绝，步 4 丢弃。
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">从步 3 的残差分布采样替代 token（如"上海"）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">本轮产出 3 个 token（"我"、"爱"、替代词），而非 1 个。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">大模型只做了 1 次前向（验证 4 个位置），而非 3 次串行前向。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.4 全接受 bonus</h4>
+<p>若 4 步全接受，大模型在验证第 4 步时还输出了第 5 位的分布，直接采样得 bonus token，本轮产出 5 个 token。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def speculative_sampling_step(
+    draft_logits: torch.Tensor,   # [vocab_size] 小模型在候选位置的 logits
+    target_logits: torch.Tensor,  # [vocab_size] 大模型在对应位置的 logits
+    draft_token: int,             # 小模型生成的候选 token id
+    temperature: float = 1.0,
+):
+    &quot;&quot;&quot;
+    对单个候选 token 执行接受/拒绝判定。
+    返回: (accepted: bool, replacement_token: int or None)
+    &quot;&quot;&quot;
+    # 1. 转为概率分布
+    p = F.softmax(draft_logits / temperature, dim=-1)   # 小模型概率 p(x)
+    q = F.softmax(target_logits / temperature, dim=-1)  # 大模型概率 q(x)
+
+    # 2. 接受概率
+    p_x = p[draft_token].item()
+    q_x = q[draft_token].item()
+    accept_prob = min(1.0, q_x / (p_x + 1e-10))
+
+    # 3. 采样随机数判定
+    r = torch.rand(1).item()
+    if r &lt;= accept_prob:
+        return True, None   # 接受，无需替换
+    else:
+        # 4. 拒绝：从残差分布采样
+        residual = torch.clamp(q - p, min=0.0)           # max(0, q - p)
+        residual_sum = residual.sum().item()
+        if residual_sum &lt; 1e-10:
+            # 极端情况：残差为零，直接从 q 采样
+            replacement = torch.multinomial(q, num_samples=1).item()
+        else:
+            residual_prob = residual / residual_sum       # 归一化
+            replacement = torch.multinomial(residual_prob, num_samples=1).item()
+        return False, replacement
+
+
+def speculative_decode(
+    draft_model,
+    target_model,
+    prompt: torch.Tensor,   # [seq_len]
+    max_new_tokens: int,
+    K: int = 4,             # 草稿长度
+):
+    &quot;&quot;&quot;
+    投机解码主循环（简化版，省略 KV Cache 管理细节）。
+    &quot;&quot;&quot;
+    generated = prompt.clone()
+    while generated.size(0) - prompt.size(0) &lt; max_new_tokens:
+        # 1. 小模型串行生成 K 个候选 token
+        draft_tokens = []
+        draft_probs_list = []
+        cur = generated
+        for _ in range(K):
+            draft_logits = draft_model(cur[:, None])[-1, 0]  # [vocab]
+            draft_token = torch.multinomial(
+                F.softmax(draft_logits, dim=-1), 1
+            ).item()
+            draft_tokens.append(draft_token)
+            draft_probs_list.append(draft_logits)
+            cur = torch.cat([cur, torch.tensor([draft_token])])
+
+        # 2. 大模型并行验证 K+1 个位置
+        #    把 generated + draft_tokens 一次性送入大模型
+        verify_input = torch.cat([generated, torch.tensor(draft_tokens)])
+        target_logits_all = target_model(verify_input[:, None])
+        # target_logits_all[i] 对应位置 i 的下一个 token 预测
+
+        # 3. 逐个判定接受/拒绝
+        accepted_count = 0
+        for i in range(K):
+            target_logits = target_logits_all[len(generated) - 1 + i]
+            accepted, replacement = speculative_sampling_step(
+                draft_probs_list[i], target_logits, draft_tokens[i]
+            )
+            if accepted:
+                accepted_count += 1
+                generated = torch.cat([generated, torch.tensor([draft_tokens[i]])])
+            else:
+                # 拒绝：加入替代 token，停止本轮
+                generated = torch.cat([generated, torch.tensor([replacement])])
+                break
+        else:
+            # 4. 全部接受：bonus token
+            bonus_logits = target_logits_all[-1]
+            bonus_token = torch.multinomial(
+                F.softmax(bonus_logits, dim=-1), 1
+            ).item()
+            generated = torch.cat([generated, torch.tensor([bonus_token])])
+
+    return generated</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">逐行解释要点</h4>
+<p>1. <strong><code>F.softmax(draft_logits / temperature)</code></strong>：温度采样，temperature > 1 使分布更平滑，提高小模型多样性。<br>2. <strong><code>accept_prob = min(1.0, q_x / p_x)</code></strong>：核心接受准则。$q > p$ 时必定接受（$\min = 1$），$q < p$ 时按比例概率接受。<br>3. <strong><code>residual = torch.clamp(q - p, min=0.0)</code></strong>：残差分布只保留大模型比小模型"多出来"的概率质量。<br>4. <strong><code>torch.multinomial</code></strong>：按概率分布采样，是投机解码的随机性来源。<br>5. <strong>大模型并行验证</strong>：<code>verify_input</code> 包含 prompt + 所有候选 token，大模型一次前向得到所有位置的 logits，这是加速的核心。<br>6. <strong>bonus token</strong>：全接受时从大模型最后一个位置的 logits 采样，免费多一个 token。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.1 KV Cache 的管理</h4>
+<p>投机解码的 KV Cache 管理是工程难点：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">小模型维护自己的 KV Cache（串行生成 $K$ 步）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">大模型一次前向处理 $K+1$ 个位置，需要正确拼接 prompt 的 KV Cache 和候选 token 的 KV。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">拒绝时，需要<strong>回滚</strong>大模型 KV Cache 到被拒绝位置（丢弃被拒绝 token 及之后的 KV）。</li></ul><br>vLLM 等框架用 PagedAttention 的块表机制高效处理这种动态增删。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.2 小模型与大模型的兼容性</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Tokenizer 必须一致</strong>：否则 $p(x)$ 和 $q(x)$ 定义在不同词表上，接受准则无意义。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>上下文对齐</strong>：小模型和大模型看到的 prompt 必须完全相同（包括特殊 token）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>温度一致</strong>：采样温度需统一，否则概率分布不可比。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.3 草稿长度 $K$ 的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$K$ 太小：并行度不够，加速有限。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$K$ 太大：小模型生成耗时增加，且后段候选接受率低（误差累积），浪费。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">经验值：$K = 4 \sim 8$，取决于小模型与大模型的匹配度。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.4 小模型的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">理想小模型：与大模型同源（如同一家族的小尺寸版本），分布接近，接受率高。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">常见搭配：LLaMA 70B + LLaMA 7B；GPT-4 + GPT-3.5。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">也可用 <strong>n-gram 模型</strong> 或 <strong>蒸馏小模型</strong> 作为 draft。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.5 批量投机解码</h4>
+<p>当 batch size > 1 时，不同请求的接受长度不同，导致批量内 token 数不齐。需要 padding 或动态批处理。这是工程实现的复杂点。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文 1</strong>：Leviathan, Y., Kalman, M., & Matias, Y. (2023). *Fast Inference from Transformers via Speculative Decoding*. ICML 2023.（Google）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文 2</strong>：Chen, C., Borgeaud, S., Irving, G., Lespiau, J., Press, O., & Sifre, L. (2023). *Accelerating Large Language Model Decoding with Speculative Sampling*. arXiv:2302.01318.（DeepMind）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时代背景</strong>：2022-2023 年，LLM 推理成本成为商业化瓶颈。传统加速（量化、KV 压缩）都在"压缩模型"，而投机解码另辟蹊径——<strong>不改模型，改解码流程</strong>，且保证输出分布不变。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>核心动机</strong>：利用大模型并行计算能力强但串行解码慢的矛盾，用小模型的"猜测"喂给大模型"批量验证"，把串行问题转化为并行问题。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 何时使用投机解码</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>适合</strong>：batch size 小（1~8）、生成长序列、对延迟敏感的场景。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>不适合</strong>：batch size 很大（>64）时，大模型本身已算力受限（而非带宽受限），投机解码的并行验证不再有优势，甚至变慢。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.2 小模型质量 vs 速度的权衡</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">小模型太小：生成快但接受率低，浪费验证。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">小模型太大：接受率高但生成慢，抵消加速。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">经验：小模型参数量约为大模型的 1/10 ~ 1/50。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 自投机解码（Self-Speculative Decoding）</h4>
+<p>用<strong>同一个模型的不同层</strong>做 draft：早期层输出粗略预测作为候选，完整模型验证。省去维护两个模型，但实现复杂。Medusa、EAGLE 等方法属于此类变体。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.4 接受率的监控</h4>
+<p>生产环境应监控平均接受长度 $\mu$。若 $\mu < 2$，说明小模型与大模型分歧大，投机解码收益微薄，应考虑换更匹配的小模型或关闭投机解码。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "投机解码会改变输出质量"</h4>
+<p><strong>错误</strong>（在正确实现下）。投机解码的接受/拒绝准则经过数学证明保证最终输出分布与大模型独立采样完全一致，是<strong>无损</strong>的。如果实现有 bug（如残差分布计算错误、随机数不正确），才会导致分布偏移。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "小模型生成的 token 被接受就用，不被接受就丢"</h4>
+<p><strong>不完整</strong>。被拒绝时不是简单丢弃，而是从残差分布 $\max(0, q-p)$ 采样一个替代 token。这个替代步骤是保证无损的关键，不能省略。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "草稿越长越好"</h4>
+<p><strong>错误</strong>。由于自回归误差累积，小模型生成的越后面的 token 与大模型分歧越大，接受率递减。过长的草稿浪费小模型生成时间和验证计算。$K$ 应根据接受率动态调整。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 "投机解码对任何模型都加速"</h4>
+<p><strong>错误</strong>。当大模型本身已算力受限（大 batch、长 prefill）时，投机解码无益甚至有害。它只在<strong>带宽受限的 decode 阶段</strong>有效。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.5 忽略 tokenizer 一致性</h4>
+<p>若小模型和大模型 tokenizer 不同（如 BPE vs SentencePiece），候选 token id 无法对应，接受准则失效。必须确保词表完全一致。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Draft-Acceptance Flow Simulator</h3>
+            <p class="description">投机解码使用小模型生成候选词，大模型做并行验证。点击按钮模拟生成流程，查看大模型拒绝或接受词元的过程。</p>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn" id="spec-run-btn">开始投机校对 (Verify Candidate)</button>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:12px; margin-top:20px;">
+                <div class="card step-card" style="border-color:var(--accent);">
+                    <h5 style="color:var(--accent);">小模型生成的草稿词元 (Draft Candidates)</h5>
+                    <div id="spec-draft" style="font-family:monospace; font-size:1.1rem; margin-top:8px;">
+                        I -> [love] -> [AI] -> [technology]
+                    </div>
+                </div>
+                <div class="card step-card" id="spec-result-box" style="display:none; border-color:var(--success);">
+                    <h5 style="color:var(--success);">大模型校验报告</h5>
+                    <div id="spec-log" style="font-size:0.85rem; line-height:1.6; margin-top:8px;"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let specStep = 0;
+            const specChain = [
+                { token: "love", p: 0.8, q: 0.95, accepted: true, reason: "大模型判定高度认可此词，概率高 (q > p)，直接通过！" },
+                { token: "AI", p: 0.9, q: 0.85, accepted: true, reason: "大模型稍有分歧，但根据随机数对比依然落在接受域内，通过！" },
+                { token: "technology", p: 0.7, q: 0.1, accepted: false, reason: "大模型判定此词偏差过大 (q=0.10, p=0.70)，触发拒绝！ technology 被丢弃，退避重新采样新 Token: <strong>'algorithms'</strong>。" }
+            ];
+
+            function runSpecSim() {
+                if(specStep >= specChain.length) {
+                    specStep = 0;
+                    document.getElementById('spec-result-box').style.display = 'none';
+                    document.getElementById('spec-draft').innerHTML = "I -> [love] -> [AI] -> [technology]";
+                    return;
+                }
+
+                const node = specChain[specStep];
+                document.getElementById('spec-result-box').style.display = 'block';
+                
+                const log = document.getElementById('spec-log');
+                if (node.accepted) {
+                    log.innerHTML = `
+                        验证 Token <strong>'${node.token}'</strong>:<br>
+                        小模型概率 p(x) = ${node.p.toFixed(2)}, 大模型概率 q(x) = ${node.q.toFixed(2)}<br>
+                        <span style="color:var(--success)">✔ 接受：${node.reason}</span>
+                    `;
+                    // Highlight on chain
+                    let chainStr = "I";
+                    for(let i=0; i<=specStep; i++) {
+                        chainStr += ` -> <span style="color:var(--success); font-weight:bold;">${specChain[i].token}</span>`;
+                    }
+                    for(let i=specStep+1; i<3; i++) {
+                        chainStr += ` -> [${specChain[i].token}]`;
+                    }
+                    document.getElementById('spec-draft').innerHTML = chainStr;
+                    specStep++;
+                } else {
+                    log.innerHTML = `
+                        验证 Token <strong>'${node.token}'</strong>:<br>
+                        小模型概率 p(x) = ${node.p.toFixed(2)}, 大模型概率 q(x) = ${node.q.toFixed(2)}<br>
+                        <span style="color:var(--accent-pink)">❌ 拒绝：${node.reason}</span>
+                    `;
+                    let chainStr = "I";
+                    for(let i=0; i<specStep; i++) {
+                        chainStr += ` -> <span style="color:var(--success); font-weight:bold;">${specChain[i].token}</span>`;
+                    }
+                    chainStr += ` -> <span style="color:var(--accent-pink); text-decoration:line-through;">${node.token}</span> -> <span style="color:var(--success); font-weight:bold;">'algorithms' (纠正)</span>`;
+                    document.getElementById('spec-draft').innerHTML = chainStr;
+                    specStep = 3; // end
+                }
+            }
+
+            document.getElementById('spec-run-btn').addEventListener('click', runSpecSim);
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

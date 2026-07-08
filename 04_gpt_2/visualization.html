@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>04 GPT-2 (Zero-shot & Scaling) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>04 GPT-2 (Zero-shot & Scaling)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>GPT-2 是 OpenAI 在 2019 年发布的自回归语言模型，它在 GPT-1 的基础上做了若干<strong>架构与训练策略的关键改进</strong>，并首次系统性地证明了：<strong>在海量无监督文本上训练的足够大的语言模型，无需任何有监督微调，就能在多种任务上展现出"零样本"（Zero-shot）泛化能力</strong>。这一发现是通往现代大语言模型（LLM）的关键一步。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>GPT-1 证明了"预训练 + 微调"有效，但仍需为每个下游任务收集标注数据并微调。OpenAI 想回答一个更激进的问题：</p>
+<p>> <strong>能否完全不做微调，仅靠一个通用语言模型就完成各种任务？</strong></p>
+<p>GPT-2 的答案是：可以，只要模型足够大、数据足够多。模型通过<strong>任务格式化</strong>（把任务表示成文本续写问题）实现零样本。例如翻译任务，输入"Translate English to French: cheese"，模型续写出"fromage"即可。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p>1. <strong>Zero-shot 任务泛化</strong>：不微调，通过 prompt 引导模型完成任务。模型把一切任务都当作"续写文本"。<br>2. <strong>Pre-LN 架构</strong>：将 LayerNorm 移到子层之前（<code>x + Sublayer(LN(x))</code>），提升深层网络训练稳定性。<br>3. <strong>残差初始化缩放</strong>：残差投影层权重按 $1/\sqrt{2N}$ 缩放，防止深层残差累积导致方差爆炸。<br>4. <strong>更大规模</strong>：最大版本 15 亿参数（GPT-1 是 1.17 亿），训练数据 WebText 约 40GB。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在 Transformer 发展史中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-1（2018）</strong>：预训练 + 微调范式。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-2（2019）</strong>：零样本范式，证明规模带来新能力，"Language Models are Unsupervised Multitask Learners"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-3（2020）</strong>：上下文学习（few-shot），规模进一步扩大。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>InstructGPT/ChatGPT（2022）</strong>：人类反馈强化学习对齐。</li></ul>
+GPT-2 是"规模即能力"这一信念的首次实证，直接启发了 Scaling Laws 研究和 GPT-3 的诞生。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.4 GPT-2 相对 GPT-1 的具体改动</h4>
+<table><thead><tr><th>改动</th><th>GPT-1</th><th>GPT-2</th></tr></thead><tbody><tr><td>LayerNorm 位置</td><td>Post-LN</td><td>Pre-LN</td></tr><tr><td>残差初始化</td><td>标准 $\mathcal{N}(0, 0.02)$</td><td>残差投影层缩放 $1/\sqrt{2N}$</td></tr><tr><td>词表</td><td>BPE ~40K</td><td>Byte-level BPE ~50K</td></tr><tr><td>位置编码</td><td>可学习</td><td>可学习（沿用）</td></tr><tr><td>最大长度</td><td>512</td><td>1024</td></tr><tr><td>参数量</td><td>117M</td><td>117M / 345M / 762M / 1542M</td></tr><tr><td>训练数据</td><td>BookCorpus (~5GB)</td><td>WebText (~40GB)</td></tr><tr><td>微调</td><td>需要</td><td>零样本，不微调</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>维度</th><th>GPT-1</th><th>GPT-2</th><th>BERT</th><th>T5</th></tr></thead><tbody><tr><td>架构</td><td>Decoder, Post-LN</td><td>Decoder, Pre-LN</td><td>Encoder, Post-LN</td><td>Enc-Dec</td></tr><tr><td>任务适应</td><td>微调</td><td>零样本</td><td>微调</td><td>微调</td></tr><tr><td>分词</td><td>BPE</td><td>Byte-BPE</td><td>WordPiece</td><td>SentencePiece</td></tr><tr><td>最大参数</td><td>117M</td><td>1542M</td><td>340M</td><td>11B</td></tr><tr><td>残差缩放</td><td>无</td><td>有</td><td>无</td><td>无</td></tr><tr><td>生成能力</td><td>中</td><td>强</td><td>弱</td><td>强</td></tr></tbody></table><strong>GPT-2 vs BERT 的深层差异</strong>：BERT 优化理解（双向），GPT-2 优化生成（单向 + 零样本）。GPT-2 的 Pre-LN + 残差缩放后来被几乎所有 LLM 采用，BERT 系列则因 Post-LN 难以做深，规模扩展受限。
+<p><strong>GPT-2 vs T5</strong>：T5 用 Encoder-Decoder + text-to-text 统一范式，需微调；GPT-2 用纯 Decoder + 零样本。T5 在微调设定下更强，GPT-2 在零样本设定下更灵活。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文</strong>：Radford et al., "Language Models are Unsupervised Multitask Learners", OpenAI 2019</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-2 官方代码</strong>：OpenAI 的 TensorFlow 实现（github.com/openai/gpt-2）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>minGPT / nanoGPT</strong>：Karpathy 的 PyTPT 实现，复现 GPT-2 训练</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>HuggingFace transformers</strong>：<code>GPT2LMHeadModel</code>，工业级实现参考</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Pre-LN 分析</strong>：Xiong et al., "On Layer Normalization in the Transformer Architecture", ICML 2020，理论分析 Pre-LN 为何更稳定</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>可视化</strong>：Jay Alammar, "The Illustrated GPT-2"</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GPT-2 解码策略</strong>：Holtzman et al., "The Curious Case of Neural Text Degeneration", ICLR 2020（top-p sampling）</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>初始化方差分析</td><td>理解为什么深层残差网络需要缩放初始化，防止方差爆炸或消失</td></tr><tr><td>残差连接的方差累积</td><td>分析 $N$ 层残差叠加后输出方差的演化规律</td></tr><tr><td>Pre-LN vs Post-LN</td><td>理解 LayerNorm 位置对梯度流和训练稳定性的影响</td></tr><tr><td>零样本条件概率</td><td>理解 GPT-2 如何用自回归模型直接做下游任务</td></tr><tr><td>Byte-level BPE</td><td>理解 GPT-2 的分词策略，避免 OOV 问题</td></tr><tr><td>幂律直觉（规模效应）</td><td>GPT-2 是"规模带来能力"的早期证据，为 Scaling Laws 铺路</td></tr></tbody></table>### 2.1 残差连接的方差累积
+<p>考虑 $N$ 层残差网络，每层输出 $x^{(l+1)} = x^{(l)} + f^{(l)}(x^{(l)})$。假设每层 $f^{(l)}$ 的输出方差为 $\sigma_f^2$，且各层独立，则：</p>
+<p>$$\text{Var}(x^{(N)}) \approx \text{Var}(x^{(0)}) + N \cdot \sigma_f^2$$</p>
+<p>如果不控制 $\sigma_f$，深层网络（$N$ 大）的输出方差会线性增长，导致前向传播数值不稳定。GPT-2 通过将残差投影层权重缩放 $1/\sqrt{2N}$，使每层贡献的方差 $\sigma_f^2 \propto 1/N$，从而总方差保持 $O(1)$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 Pre-LN 的梯度流</h4>
+<p>Post-LN：$x' = \text{LN}(x + \text{Sublayer}(x))$。残差路径经过 LN，深层梯度可能消失。</p>
+<p>Pre-LN：$x' = x + \text{Sublayer}(\text{LN}(x))$。残差路径是<strong>直通</strong>的（identity），梯度可以无损回传到最底层。这是深层 Transformer 训练稳定的关键。</p>
+<p>数学上，Pre-LN 的残差路径梯度为 $\frac{\partial x'}{\partial x} = I + \frac{\partial \text{Sublayer}}{\partial x}$，其中 $I$ 保证梯度直通；而 Post-LN 的 $\frac{\partial x'}{\partial x} = \frac{\partial \text{LN}}{\partial x}(I + \frac{\partial \text{Sublayer}}{\partial x})$，$\frac{\partial \text{LN}}{\partial x}$ 可能小于 1，导致梯度衰减。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 残差初始化缩放</h4>
+<p>GPT-2 对残差路径上的投影层（即注意力输出投影 $W_O$ 和 FFN 第二层 $W_2$）的初始化做特殊处理。标准初始化为 $\mathcal{N}(0, \sigma^2)$，GPT-2 将其缩放：</p>
+<p>$$W \sim \mathcal{N}\left(0, \frac{\sigma^2}{2N}\right)$$</p>
+<p>其中 $N$ 是 Transformer Block 数（残差层数），因子 2 是因为每个 Block 有两个残差子层（注意力 + FFN）。</p>
+<p><strong>推导</strong>：设标准初始化下，每个残差子层输出方差为 $\sigma^2$。缩放后变为 $\sigma^2 / (2N)$。$N$ 层共有 $2N$ 个子层，总方差贡献：</p>
+<p>$$\sum_{l=1}^{2N} \frac{\sigma^2}{2N} = \sigma^2$$</p>
+<p>即总方差贡献为常数 $\sigma^2$，与层数 $N$ 无关，实现了<strong>深度无关的方差稳定性</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 Pre-LN Transformer Block</h4>
+<p>GPT-2 的每个 Block：</p>
+<p>$$h = x + \text{Attn}(\text{LN}_1(x))$$<br>$$x' = h + \text{FFN}(\text{LN}_2(h))$$</p>
+<p>其中 $\text{LN}$ 是 LayerNorm，$\text{Attn}$ 是带因果掩码的多头注意力，$\text{FFN}(x) = W_2 \cdot \text{GELU}(W_1 x + b_1) + b_2$。</p>
+<p>对比 Post-LN（GPT-1）：</p>
+<p>$$h = \text{LN}_1(x + \text{Attn}(x))$$<br>$$x' = \text{LN}_2(h + \text{FFN}(h))$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 零样本任务的条件概率</h4>
+<p>对于任务 $T$（如翻译），GPT-2 将其表示为文本前缀 $p_T$（如"Translate English to French: cheese =>"），然后生成：</p>
+<p>$$y^* = \arg\max_{y} P(y \mid p_T) = \arg\max_{y} \prod_{t=1}^{|y|} P(y_t \mid p_T, y_{<t})$$</p>
+<p>模型完全冻结，不更新参数，仅靠 prompt 引导。这是"任务即续写"的核心思想。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 Byte-level BPE</h4>
+<p>GPT-2 用字节级 BPE 分词，词表大小 50257。所有文本先编码为 UTF-8 字节，再在字节序列上做 BPE 合并。好处：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>无 OOV</strong>：任何字符串都能表示为字节序列。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>词表可控</strong>：BPE 合并产生子词，平衡词表大小和序列长度。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 残差初始化缩放手算</h4>
+<p>假设标准初始化 $\sigma = 0.02$，$N = 24$（GPT-2 Medium 有 24 层）：</p>
+<p>$$\sigma_{\text{scaled}} = \frac{0.02}{\sqrt{2 \times 24}} = \frac{0.02}{\sqrt{48}} \approx \frac{0.02}{6.928} \approx 0.00289$$</p>
+<p>即残差投影权重的标准差从 0.02 缩小到约 0.00289，缩小约 6.9 倍。</p>
+<p><strong>方差对比</strong>：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">不缩放：每子层输出方差 $\approx 0.02^2 = 4 \times 10^{-4}$，48 个子层总方差 $\approx 48 \times 4 \times 10^{-4} = 0.0192$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">缩放后：每子层方差 $\approx 0.00289^2 \approx 8.35 \times 10^{-6}$，48 个子层总方差 $\approx 48 \times 8.35 \times 10^{-6} \approx 4 \times 10^{-4}$。</li></ul>
+缩放后总方差与单层标准初始化相当，数值稳定。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 零样本翻译示例</h4>
+<p>Prompt：<code>Translate English to French: cheese =></code></p>
+<p>模型逐 token 生成：</p>
+<p>1. 输入上述 prompt，预测下一个 token。<br>2. 假设词表中"from"、"age"、"是"的 logit 分别为 8.2、6.1、2.0。<br>3. Softmax 后"from"概率最高，生成"from"。<br>4. 继续生成"age"，组合为"fromage"（法语"奶酪"）。</p>
+<p>整个过程不更新任何参数，纯靠预训练学到的"翻译"模式。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 Pre-LN vs Post-LN 数值对比</h4>
+<p>假设 4 层网络，输入 $x^{(0)}$ 方差为 1.0，每子层输出方差 0.5：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Post-LN</strong>：每层 LN 会重整方差为 1.0，但残差贡献被 LN 压缩，深层信号可能弱。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Pre-LN</strong>：残差直通，$x^{(4)} = x^{(0)} + f_1 + f_2 + f_3 + f_4$，方差 $= 1 + 4 \times 0.5 = 3.0$，梯度也能直通。</li></ul>
+Pre-LN 的方差虽增长，但配合初始化缩放可控制；而梯度直通是 Post-LN 做不到的。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 Pre-LN Block 实现</h4>
+<p><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class GPT2Block(nn.Module):
+    def __init__(self, d_model, nhead, dim_ff):
+        super().__init__()
+        # Pre-LN: LN 在子层之前
+        self.ln_1 = nn.LayerNorm(d_model)
+        self.attn = nn.MultiheadAttention(d_model, nhead, batch_first=True)
+        self.ln_2 = nn.LayerNorm(d_model)
+        self.ffn = nn.Sequential(
+            nn.Linear(d_model, dim_ff),
+            nn.GELU(),
+            nn.Linear(dim_ff, d_model)
+        )
+
+    def forward(self, x, causal_mask):
+        # Pre-LN: x + Sublayer(LN(x))
+        h = self.ln_1(x)
+        attn_out, _ = self.attn(h, h, h, attn_mask=causal_mask)
+        x = x + attn_out
+        h = self.ln_2(x)
+        x = x + self.ffn(h)
+        return x</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 残差初始化缩放</h4>
+<p><pre><code class="language-python">class GPT2BlockInit(nn.Module):
+    def __init__(self, d_model, nhead, dim_ff, n_layers):
+        super().__init__()
+        self.ln_1 = nn.LayerNorm(d_model)
+        self.attn = nn.MultiheadAttention(d_model, nhead, batch_first=True)
+        self.ln_2 = nn.LayerNorm(d_model)
+        self.ffn = nn.Sequential(
+            nn.Linear(d_model, dim_ff),
+            nn.GELU(),
+            nn.Linear(dim_ff, d_model)
+        )
+        # 关键：残差投影层缩放初始化
+        self._init_residual_scaling(n_layers)
+
+    def _init_residual_scaling(self, n_layers):
+        scale = 1.0 / (2 * n_layers) ** 0.5
+        # 注意力输出投影 W_O
+        nn.init.normal_(self.attn.out_proj.weight, mean=0.0, std=0.02 * scale)
+        # FFN 第二层 W_2
+        nn.init.normal_(self.ffn[2].weight, mean=0.0, std=0.02 * scale)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 完整 GPT-2 模型</h4>
+<p><pre><code class="language-python">class MiniGPT2(nn.Module):
+    def __init__(self, vocab_size=50257, d_model=768, nhead=12,
+                 num_layers=12, dim_ff=3072, max_len=1024):
+        super().__init__()
+        self.wte = nn.Embedding(vocab_size, d_model)  # token embedding
+        self.wpe = nn.Embedding(max_len, d_model)     # position embedding
+        self.blocks = nn.ModuleList([
+            GPT2BlockInit(d_model, nhead, dim_ff, num_layers)
+            for _ in range(num_layers)
+        ])
+        self.ln_f = nn.LayerNorm(d_model)  # 最终 LN
+        self.lm_head = nn.Linear(d_model, vocab_size, bias=False)
+        self.lm_head.weight = self.wte.weight  # weight tying
+
+    def forward(self, input_ids):
+        L = input_ids.size(1)
+        pos = torch.arange(L, device=input_ids.device).unsqueeze(0)
+        x = self.wte(input_ids) + self.wpe(pos)
+        mask = torch.triu(torch.full((L, L), float(&#x27;-inf&#x27;), device=x.device), diagonal=1)
+        for block in self.blocks:
+            x = block(x, mask)
+        x = self.ln_f(x)
+        return self.lm_head(x)</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong>Pre-LN 的 LayerNorm 位置</strong>：<code>ln_1</code> 在 <code>attn</code> 之前，<code>ln_2</code> 在 <code>ffn</code> 之前。残差路径上没有 LN，这是 Pre-LN 的核心。<br>2. <strong>残差缩放只作用于投影层</strong>：只有 $W_O$（注意力输出）和 $W_2$（FFN 第二层）缩放，因为它们直接加到残差流上。$W_Q, W_K, W_V, W_1$ 不缩放。<br>3. <strong>最终 LayerNorm <code>ln_f</code></strong>：Pre-LN 架构在最后一层后必须加一个 LN，因为最后一层的输出未经归一化。<br>4. <strong>Weight Tying</strong>：<code>lm_head.weight = wte.weight</code>，输入输出 embedding 共享。<br>5. <strong>Byte-level BPE 分词器</strong>：GPT-2 的 tokenizer 与 GPT-1 不同，处理任意字节序列，无 UNK token。<br>6. <strong>因果掩码</strong>：与 GPT 相同，下三角 $-\infty$ 掩码。<br>7. <strong>GELU 激活</strong>：FFN 用 GELU 而非 ReLU，<code>nn.GELU()</code>。<br>8. <strong>初始化顺序</strong>：先标准初始化所有层，再对残差投影层额外缩放。注意不要缩放非残差层。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文</strong>：Radford et al., "Language Models are Unsupervised Multitask Learners", OpenAI 2019（技术报告，未正式发表）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时代背景</strong>：GPT-1 的"预训练+微调"虽好，但每个任务仍需标注数据。OpenAI 追求更通用的模型，目标是"一个模型做所有任务"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>动机</strong>：验证假设——语言建模本质上是在学习执行各种任务，只要模型和数据足够大，零样本就能工作。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>数据</strong>：WebText，从 Reddit 上 karma ≥ 3 的外链抓取约 40GB 文本，质量高于 Common Crawl。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>争议</strong>：GPT-2 因生成能力过强，OpenAI 一度以"可能被滥用"为由分阶段发布（先发小模型，后发完整模型），引发"AI 安全"讨论。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>影响</strong>：确立了"规模 + 零样本"路线，直接催生 GPT-3 和 Scaling Laws 研究。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Pre-LN 是深层标配</strong>：超过 12 层的 Transformer 几乎都用 Pre-LN，否则训练不稳定。GPT-2 的 48 层（1542M 版本）靠 Pre-LN + 残差缩放才训得动。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>残差缩放系数</strong>：$1/\sqrt{2N}$ 是经验值，部分实现用 $1/\sqrt{N}$（只缩放一个子层）。看代码时确认具体因子。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>零样本 prompt 设计</strong>：GPT-2 对 prompt 格式敏感，"Translate English to French:"比"翻译："效果好，因为训练数据中前者格式更多。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>学习率</strong>：GPT-2 用 $2e-4$ ~ $6e-4$，配合 warmup 和 cosine decay。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>数据质量 > 数据量</strong>：WebText 经 Reddit karma 过滤，质量高于原始爬虫。这一直觉后来被 Chinchilla、Llama 系列验证。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>生成长度控制</strong>：零样本生成时用 top-p=0.9、temperature=0.7，避免重复和退化。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"GPT-2 的主要创新是更大"</strong>：不完全。Pre-LN 和残差缩放是让深层可训练的关键架构创新，没有它们 48 层根本训不动。<br>2. <strong>"零样本 = 零 prompt 工程"</strong>：错。零样本指不微调参数，但 prompt 格式仍需设计，且对效果影响很大。<br>3. <strong>"残差缩放缩放所有权重"</strong>：错，只缩放直接加到残差流的投影层（$W_O$, $W_2$），不缩放 $W_Q, W_K, W_V, W_1$。<br>4. <strong>"Pre-LN 一定比 Post-LN 好"</strong>：Pre-LN 训练更稳定但最终性能可能略低（有研究指出 Pre-LN 的"表示能力"略弱）。浅层模型 Post-LN 仍可用。<br>5. <strong>"GPT-2 能做所有任务"</strong>：零样本效果在许多任务上远低于微调模型，GPT-2 的零样本翻译/摘要质量有限，真正实用化要等到 GPT-3。<br>6. <strong>"Byte-level BPE = 字符级"</strong>：不是。它是字节级 BPE 子词，介于字符和词之间，词表 50K。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Zero-shot Task Prompt Formatter</h3>
+            <p class="description">GPT-2 不需要微调，而是通过修改 Prompt 模板把所有任务转为自回归预测。点击任务查看 Prompt 的结构如何引导零样本输出。</p>
+            
+            <div style="display:flex; gap:10px; margin-bottom: 20px;">
+                <button class="btn ce-target-btn active" onclick="selectGpt2Task('translate')">机器翻译</button>
+                <button class="btn ce-target-btn" onclick="selectGpt2Task('summarize')">文本摘要</button>
+                <button class="btn ce-target-btn" onclick="selectGpt2Task('qa')">问答系统</button>
+            </div>
+
+            <div class="card math-block" style="background: rgba(255,255,255,0.015);">
+                <h5>格式化 Prompt 输入 (送入 GPT-2 模型):</h5>
+                <pre id="gpt2-prompt-preview" style="background: rgba(0,0,0,0.3) !important; color:#00FF87; padding: 10px; border-radius: 6px;"></pre>
+            </div>
+
+            <div class="card math-block" style="background: rgba(16,185,129,0.05); border-color:var(--success);">
+                <h5>模型继续预测 (Next Token Prediction):</h5>
+                <div id="gpt2-prediction-output" style="font-family: monospace; font-size: 1rem; color:#fff;"></div>
+            </div>
+        </div>
+        <script>
+            const gpt2Tasks = {
+                translate: {
+                    prompt: "Translate English to French:\nEnglish: The weather is beautiful today.\nFrench:",
+                    predict: " Le temps est magnifique aujourd'hui."
+                },
+                summarize: {
+                    prompt: "Deep learning is a subset of machine learning, which is a subset of artificial intelligence. It mimics the human brain structure.\nTL;DR:",
+                    predict: " Deep learning is an AI subset mimicking brain structure."
+                },
+                qa: {
+                    prompt: "Q: What is the capital of China?\nA:",
+                    predict: " Beijing."
+                }
+            };
+
+            function selectGpt2Task(taskKey) {
+                document.querySelectorAll('.ce-target-btn').forEach(btn => btn.classList.remove('active'));
+                event.target.classList.add('active');
+
+                const data = gpt2Tasks[taskKey];
+                document.getElementById('gpt2-prompt-preview').textContent = data.prompt;
+                document.getElementById('gpt2-prediction-output').textContent = data.predict;
+            }
+
+            selectGpt2Task('translate');
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

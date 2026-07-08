@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>07 The Pile (大规模多源预训练数据集) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>07 The Pile (大规模多源预训练数据集)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>The Pile 是由 EleutherAI 于 2020 年发布的<strong>大规模、高质量、多源英文文本预训练数据集</strong>，总规模约 <strong>825 GB</strong>（以 GPT-2 的 Byte-Pair Encoding, BPE 词表计约 <strong>约 410B tokens</strong>）。它由 <strong>22 个高质量、相对独立的子数据集（component datasets）</strong> 拼接而成，涵盖学术写作、代码、医学、法律、对话、哲学、小说、网页等多种领域。</p>
+<p>The Pile 要解决的核心问题是：</p>
+<p>1. <strong>数据质量与多样性瓶颈</strong>。GPT-3 等模型使用 CommonCrawl 这类网络爬虫数据，噪声多、重复多、领域分布严重偏斜。The Pile 主张：预训练数据集的<strong>质量与多样性</strong>对模型的跨域泛化能力至关重要，而不是单纯堆量。<br>2. <strong>可复现性与可研究性</strong>。CommonCrawl 体量巨大但不易复现，The Pile 提供了明确的成分配比，使后续研究者可以复现、分析、改进。<br>3. <strong>"去偏科"训练</strong>。通过精心设计的<strong>混合权重（mixture weights）</strong>，让模型在代码、数学、对话、学术等不同领域之间不偏科，避免某个领域 Loss 收敛而另一个领域仍居高不下。</p>
+<p>在 Transformer 发展史中，The Pile 处于一个承上启下的关键位置：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">它是<strong>开源大模型数据工程</strong>的奠基之作。后续的 GPT-Neo / GPT-J、Pythia、OPT 的训练数据、LLaMA 的部分数据策略都深受其影响。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">它把"数据"从一个被动资源提升为一个<strong>可设计、可度量、可优化的对象</strong>，开启了"数据为中心的 AI（Data-Centric AI）"在大模型时代的实践。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">它与 Chinchilla 扩展定律形成呼应：Chinchilla 告诉我们"数据量要和参数量同步增长"，而 The Pile 告诉我们"数据的质量与配比同样决定模型上限"。</li></ul>
+The Pile 的核心思想可以一句话概括：<strong>把预训练数据当作一个加权混合分布 $P_{\text{Pile}}(x)=\sum_k w_k P_k(x)$ 来设计，并通过各子集验证损失（BPC）来迭代调整权重 $w_k$，从而让模型在所有目标领域都表现均衡且强大。</strong>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>维度</th><th>The Pile</th><th>CommonCrawl（原始）</th><th>C4</th><th>RefinedWeb / SlimPajama</th><th>ROOTS（BLOOM 用）</th></tr></thead><tbody><tr><td>规模</td><td>~825 GB / ~410B tokens</td><td>PB 级</td><td>~750 GB</td><td>~1T / ~5T tokens</td><td>~1.5T tokens（多语言）</td></tr><tr><td>成分</td><td>22 个明确子集，人工配比</td><td>单一网页爬虫</td><td>清洗后的 CC</td><td>清洗 + 去重 + 质量过滤</td><td>498 个多语言子集</td></tr><tr><td>质量控制</td><td>子集级独立清洗</td><td>几乎无</td><td>规则过滤</td><td>高级去重 + 质量模型</td><td>子集级清洗</td></tr><tr><td>可复现性</td><td>高（成分公开）</td><td>低（爬虫变化）</td><td>中</td><td>中</td><td>中</td></tr><tr><td>多语言</td><td>主要英文</td><td>多语言但噪声大</td><td>英文为主</td><td>英文为主</td><td>46+ 语言</td></tr><tr><td>核心主张</td><td>质量与多样性 + 配比</td><td>量</td><td>规则清洗</td><td>去重 + 质量优先</td><td>多语言覆盖</td></tr></tbody></table><strong>要点</strong>：
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">The Pile 的独特价值在于<strong>"成分化 + 配比化"</strong>的数据设计理念，而非单纯体量。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">RefinedWeb/SlimPajama 等后续工作更强调<strong>去重与质量过滤</strong>，但通常仍借鉴 The Pile 的多源混合思路。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">ROOTS 是 The Pile 理念在多语言场景的延伸（BLOOM 使用）。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>The Pile 论文</strong>：Gao et al., *The Pile: An 825GB Open-Source Language Modeling Dataset*, 2020. https://arxiv.org/abs/2101.00027</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>数据去重研究</strong>：Lee et al., *Deduplicating Training Data Makes Language Models Better*, 2022. 揭示去重对性能与记忆化的影响。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>数据质量与模型性能</strong>：Hoffmann et al., *Training Compute-Optimal Large Language Models*（Chinchilla）, 2022. 与 The Pile 形成"量 + 质"双重视角。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>后续数据集</strong>：RedPajama、SlimPajama、RefinedWeb、The Stack（代码）、ROOTS（多语言）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>数据为中心 AI</strong>：*Data-Centric AI*（Andrew Ng 等倡导），强调在固定模型下优化数据。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Pythia</strong>：EleutherAI 的后续工作，用 The Pile 的子集做可控实验，研究数据顺序、去重对模型的影响，是理解 The Pile 工程影响的最佳配套阅读。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学概念</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>概率混合模型（Mixture Distribution）</td><td>The Pile 本质上是 $K$ 个子数据集分布的加权混合，理解混合分布是理解数据配比的基础</td></tr><tr><td>信息熵 / 交叉熵 / BPC</td><td>用交叉熵（以 bits-per-character, BPC 衡量）作为各子集"难度"与"收敛程度"的标尺，据此调权</td></tr><tr><td>KL 散度</td><td>衡量模型分布与真实数据分布的差异；分析混合分布与单一子集分布的偏离</td></tr><tr><td>加权采样（Weighted Sampling）</td><td>训练时按权重 $w_k$ 抽样，使经验分布逼近目标混合分布</td></tr><tr><td>归一化与配比设计</td><td>各子集权重需归一化为概率分布 $\sum_k w_k=1$；配比设计涉及"按比例"与"按 epoch 数"两种思路</td></tr><tr><td>经验分布与覆盖（Coverage）</td><td>讨论"多样性"时用到：混合分布对各子集的支持度，避免某些领域被淹没</td></tr><tr><td>困惑度（Perplexity, PPL）</td><td>评估模型在各子集上的语言建模质量，与 BPC 互相换算</td></tr></tbody></table><strong>逐一解释它们在本章的具体作用：</strong>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>概率混合模型</strong>：The Pile 不是把所有数据简单拼接后均匀采样，而是定义了一个目标分布 $P_{\text{Pile}}$。每个子集 $k$ 有自己的真实分布 $P_k$，整体分布是 $P_{\text{Pile}}(x)=\sum_k w_k P_k(x)$。理解这一点才能理解"为什么调权"以及"调权等价于改变目标分布"。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>交叉熵 / BPC</strong>：训练语言模型的目标是最小化 $\mathbb{E}_{x\sim P_{\text{data}}}[-\log P_\theta(x)]$，即交叉熵。The Pile 用 BPC（每个字符的比特数）作为各子集的验证指标。若某子集 BPC 下降缓慢，说明模型在该领域"学得不够"，需要提高其采样权重。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>KL 散度</strong>：$D_{\text{KL}}(P_k\|P_\theta)=\sum_x P_k(x)\log\frac{P_k(x)}{P_\theta(x)}$。它度量模型分布与子集真实分布的差异，是交叉熵与熵的差：$H(P_k,P_\theta)=H(P_k)+D_{\text{KL}}(P_k\|P_\theta)$。调权本质上是让加权后的 $D_{\text{KL}}$ 在各子集间均衡。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>加权采样</strong>：训练时用 <code>WeightedRandomSampler</code> 之类的机制，使每个 batch 里来自子集 $k$ 的样本期望比例为 $w_k$，从而让经验分布逼近 $P_{\text{Pile}}$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>困惑度</strong>：$\text{PPL}=\exp(\text{交叉熵})$。它是交叉熵的指数化，更直观地反映"模型在每个位置平均有多少个等概率候选词"。BPC 与 PPL 可通过词表与字符的比率近似换算。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 混合数据分布</h4>
+<p>设共有 $K$ 个子数据集，第 $k$ 个子集的真实数据分布为 $P_k(x)$，其混合权重为 $w_k$（$w_k\ge 0$，$\sum_{k=1}^K w_k=1$）。The Pile 的目标预训练分布为：</p>
+<p>$$
+P_{\text{Pile}}(x)=\sum_{k=1}^{K} w_k\, P_k(x)
+$$</p>
+<p><strong>符号含义</strong>：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$x$：一个文本样本（如一个文档或一个固定长度的 token 序列）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$P_k(x)$：子集 $k$ 中出现 $x$ 的概率密度/概率质量。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$w_k$：子集 $k$ 在混合中的占比，是<strong>可调的设计参数</strong>。</li></ul><br><strong>直觉</strong>：$w_k$ 越大，模型在训练时"看到"子集 $k$ 的频率越高，目标分布越偏向该子集。The Pile 的 22 个子集各有不同 $w_k$，例如 PubMed Central、ArXiv、GitHub 等学术/代码类占比显著高于它们在 CommonCrawl 中的自然占比。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 语言模型的训练目标（交叉熵）</h4>
+<p>模型参数 $\theta$，对样本 $x=(x_1,\dots,x_T)$ 的对数似然为 $\sum_{t=1}^T \log P_\theta(x_t\mid x_{<t})$。训练目标是最小化在混合分布上的期望交叉熵：</p>
+<p>$$
+\mathcal{L}(\theta)=\mathbb{E}_{x\sim P_{\text{Pile}}}\left[-\log P_\theta(x)\right]
+=\sum_{k=1}^{K} w_k\,\mathbb{E}_{x\sim P_k}\left[-\log P_\theta(x)\right]
+$$</p>
+<p>展开后可以看到：<strong>总损失是各子集损失的加权和</strong>。这正是"调权能改变模型在各领域投入"的数学根源——提高 $w_k$ 等价于在总损失中给子集 $k$ 更大的权重，梯度下降会更努力降低该子集的损失。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 BPC（Bits Per Character）与困惑度</h4>
+<p>交叉熵以 nat 为单位时，$H=-\sum P\log P$。换算到以 2 为底：</p>
+<p>$$
+H_2(P,Q)=-\sum_x P(x)\log_2 Q(x)
+$$</p>
+<p>BPC 即每个字符的平均比特数：</p>
+<p>$$
+\text{BPC}=\frac{H_2(P_{\text{char}},P_\theta)}{\text{平均字符数/token}}
+$$</p>
+<p>困惑度（token 级）：</p>
+<p>$$
+\text{PPL}=\exp\left(\frac{1}{T}\sum_{t=1}^T -\log P_\theta(x_t\mid x_{<t})\right)
+$$</p>
+<p><strong>推导关系</strong>：BPC 越低 ⇔ 交叉熵越低 ⇔ 困惑度越低 ⇔ 模型对该子集建模越好。The Pile 用各子集验证集的 BPC 曲线来判断"哪个领域还没学好"。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 基于验证损失的权重调整（直觉化公式）</h4>
+<p>一种朴素而有效的调权思路：若子集 $k$ 的验证损失 $L_k$ 下降慢（相对其他子集偏高），则提高其权重。可形式化为一种"反比例"调整：</p>
+<p>$$
+w_k \;\propto\; \frac{L_k^{\gamma}}{\sum_{j} L_j^{\gamma}}
+$$</p>
+<p>其中 $\gamma>0$ 控制调整强度。$\gamma=0$ 时退化为均匀权重；$\gamma$ 越大，越倾向于把权重集中到"还没学好"的子集上。实际工程中 The Pile 更多采用<strong>人工经验配比 + 验证曲线监控</strong>的半自动方式，但上述公式刻画了其精神。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 KL 散度视角</h4>
+<p>模型分布 $P_\theta$ 与子集 $P_k$ 的差异：</p>
+<p>$$
+D_{\text{KL}}(P_k\|P_\theta)=\sum_x P_k(x)\log\frac{P_k(x)}{P_\theta(x)}
+=H(P_k,P_\theta)-H(P_k)
+$$</p>
+<p>总加权差异：</p>
+<p>$$
+\bar D=\sum_{k=1}^K w_k\,D_{\text{KL}}(P_k\|P_\theta)
+$$</p>
+<p>调权的目标可理解为：在总计算预算约束下，让 $\bar D$ 在各子集间尽量均衡，避免某个 $D_{\text{KL}}(P_k\|P_\theta)$ 过大（即某领域严重欠拟合）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <p>假设有 3 个子数据集：Wikipedia、GitHub、Books3，初始权重 $w=(0.5,0.3,0.2)$。训练若干步后，各子集验证 BPC 如下：</p>
+<table><thead><tr><th>子集</th><th>权重 $w_k$</th><th>验证 BPC $L_k$</th><th>$L_k^{2}$（$\gamma=2$）</th></tr></thead><tbody><tr><td>Wikipedia</td><td>0.5</td><td>1.0</td><td>1.00</td></tr><tr><td>GitHub</td><td>0.3</td><td>1.8</td><td>3.24</td></tr><tr><td>Books3</td><td>0.2</td><td>1.2</td><td>1.44</td></tr></tbody></table>用 $\gamma=2$ 的反比例调整公式重新归一化：
+<p>$$
+\text{未归一化权重}:\quad (1.00,\;3.24,\;1.44)
+$$</p>
+<p>求和 $=1.00+3.24+1.44=5.68$，归一化后：</p>
+<p>$$
+w'=\left(\frac{1.00}{5.68},\frac{3.24}{5.68},\frac{1.44}{5.68}\right)\approx(0.176,\;0.570,\;0.254)
+$$</p>
+<p><strong>手算解读</strong>：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">GitHub 的 BPC 最高（1.8），说明模型在代码领域学得最差，调整后其权重从 0.3 大幅提升到 0.57。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">Wikipedia 的 BPC 最低（1.0），已经学得很好，权重从 0.5 降到 0.176，把"训练预算"让给更难的领域。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">Books3 略有提升。</li></ul><br>下一轮训练用 $w'$ 采样，模型会更多看到代码，GitHub 的 BPC 下降。如此迭代，最终各子集 BPC 趋于均衡。这就是 The Pile "去偏科"调权的微缩版。</p>
+<p><strong>另一个角度——混合分布采样</strong>：在一个 batch 中，按 $w'$ 做多项式抽样决定每条样本来自哪个子集。若 batch 大小为 1000，则期望来自 Wikipedia 约 176 条、GitHub 约 570 条、Books3 约 254 条。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p>下面给出一个<strong>可运行</strong>的加权采样数据加载示例，并逐行解释。</p>
+<p><pre><code class="language-python">import torch
+from torch.utils.data import Dataset, DataLoader, WeightedRandomSampler
+
+# 1) 模拟三个子数据集（每个用随机张量代表文本 token id 序列）
+class SubDataset(Dataset):
+    def __init__(self, n, d, label):
+        self.x = torch.randint(0, 1000, (n, d))  # n 条长度为 d 的 token 序列
+        self.label = label
+    def __len__(self):
+        return len(self.x)
+    def __getitem__(self, i):
+        return self.x[i], self.label
+
+wiki_ds  = SubDataset(n=10000, d=128, label=0)
+git_ds   = SubDataset(n=6000,  d=128, label=1)
+books_ds = SubDataset(n=4000,  d=128, label=2)
+
+# 2) 用 ConcatDataset 拼接，并记录每条样本所属子集
+from torch.utils.data import ConcatDataset
+concat = ConcatDataset([wiki_ds, git_ds, books_ds])
+
+# 每条样本的子集索引（用于构造采样权重）
+n0, n1, n2 = len(wiki_ds), len(git_ds), len(books_ds)
+sub_indices = [0]*n0 + [1]*n1 + [2]*n2
+
+# 3) 目标混合权重 w_k（对应 Wikipedia / GitHub / Books3）
+w = torch.tensor([0.176, 0.570, 0.254])
+
+# 4) 把&quot;子集级权重&quot;映射到&quot;样本级权重&quot;：
+#    每条样本的权重 = w_k / 该子集样本数，保证子集 k 的总被抽中概率 = w_k
+sample_weights = torch.tensor([w[k] / [n0, n1, n2][k] for k in sub_indices], dtype=torch.double)
+
+# 5) WeightedRandomSampler：按 sample_weights 有放回采样
+sampler = WeightedRandomSampler(weights=sample_weights, num_samples=10000, replacement=True)
+
+# 6) DataLoader 使用该 sampler（注意：用了 sampler 就不能再传 shuffle=True）
+loader = DataLoader(concat, batch_size=64, sampler=sampler)
+
+# 7) 验证：统计一个 epoch 中各子集被抽中的比例
+from collections import Counter
+counter = Counter()
+for x, lab in loader:
+    for l in lab.tolist():
+        counter[int(l)] += 1
+total = sum(counter.values())
+print(&quot;Wikipedia 比例:&quot;, counter[0]/total)  # 期望 ≈ 0.176
+print(&quot;GitHub    比例:&quot;, counter[1]/total)  # 期望 ≈ 0.570
+print(&quot;Books3    比例:&quot;, counter[2]/total)  # 期望 ≈ 0.254</code></pre></p>
+<p><strong>逐行解释要点</strong>：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">第 4 步是关键：<code>WeightedRandomSampler</code> 的 <code>weights</code> 是<strong>每条样本</strong>的权重。若直接把子集权重 $w_k$ 赋给该子集的每条样本，则子集越大被抽中越多，最终比例会偏向大子集。正确做法是除以该子集样本数 $n_k$，使子集 $k$ 的<strong>总被抽中概率</strong>等于 $w_k$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>replacement=True</code> 表示有放回采样，这是实现任意权重比的必要条件（否则小权重子集可能被抽空）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>num_samples</code> 决定一个 epoch 抽多少条，可与总数据量不同。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">使用 <code>sampler</code> 时不能再设置 <code>shuffle=True</code>，否则报错。</li></ul><br><strong>实际大模型训练中的做法</strong>：通常不用 <code>WeightedRandomSampler</code>（对超大数据集内存不友好），而是<strong>预先按权重把各子集按比例混合并打乱后写入到二进制流文件</strong>（如 <code>.bin</code> / <code>memmap</code>），训练时按顺序读取。权重调整通过"重新生成混合流"实现。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong>权重归一化</strong>：务必确认 $\sum_k w_k=1$，且每条样本权重 = $w_k/n_k$，否则实际采样比例会与设计不符。<br>2. <strong>有放回 vs 无放回</strong>：<code>replacement=True</code> 才能精确实现任意权重；无放回采样会扭曲小权重子集的比例。<br>3. <strong>epoch 定义</strong>：用了 <code>WeightedRandomSampler</code> 后，"一个 epoch"不再等于"看完一遍全部数据"，而是 <code>num_samples</code> 条。日志中要区分"采样 epoch"与"数据遍历 epoch"。<br>4. <strong>去重与污染检查</strong>：The Pile 强调各子集之间、以及训练集与下游评测集之间不能有泄漏。看数据工程代码时要关注 deduplication 与 benchmark decontamination 步骤。<br>5. <strong>BPC/PPL 监控</strong>：训练脚本中应为每个子集单独维护验证集并记录 BPC/PPL 曲线，这是调权的依据。<br>6. <strong>混合方式</strong>：是"按 token 数配比"还是"按样本（文档）数配比"？两者在文档长度差异大时结果不同。The Pile 的成分表通常以"占比"给出，需注意单位。<br>7. <strong>数据顺序与随机种子</strong>：打乱顺序与种子影响训练稳定性，大规模训练需可复现的混合流生成。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>论文</strong>：Leo Gao et al., *"The Pile: An 825GB Open-Source Language Modeling Dataset"*, 2020（EleutherAI）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时代背景</strong>：2020 年 GPT-3 发布，展示了"规模 + 数据"的威力，但其训练数据（CommonCrawl + WebText2 + Books + Wikipedia 等）未完全开源、成分不透明、噪声高。学术界急需一个<strong>开源、高质量、成分明确</strong>的大规模数据集来复现和推进大模型研究。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>动机</strong>：</li></ul>  1. 打破"数据黑箱"——让开源社区也能训练 GPT-3 级别模型。
+  2. 验证"数据质量与多样性 > 单纯数据量"的假设。
+  3. 提供一个<strong>可分析的数据对象</strong>：研究者可以拆开每个子集，研究模型在不同领域的能力与偏置。
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>设计哲学</strong>：The Pile 并非"越多越好"，而是"<strong>该多的地方多，该少的地方少</strong>"。它有意提高学术与代码数据的占比，因为这些领域对推理能力提升显著，而在自然网页中却被淹没。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>初始配比直觉</strong>：学术/代码类子集（PubMed、ArXiv、GitHub、PhilPapers、FreeLaw、USPTO 等）合计占比约 40%+，远高于它们在自然网页中的比例；Pile-CC（清洗后的 CommonCrawl）约占 18%，OpenWebText2 约 15%，Books3 + BookCorpus2 约 7%。这种"人为抬高高质量长文本与代码比例"是关键经验。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>按"难度"动态调权</strong>：训练中监控各子集 BPC，对收敛慢的子集适度提权，对已收敛的子集降权，类似课程学习（Curriculum Learning）的反向操作——把精力放在薄弱项。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>避免淹没</strong>：小而重要的子集（如 ArXiv）若权重过低，会在海量 Pile-CC 中被淹没，导致模型在该领域几乎没学到。经验上，对"小而精"的子集要给予<strong>高于其自然占比</strong>的权重。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>多 epoch 训练</strong>：The Pile 体量有限，大模型常训练多个 epoch。要注意过拟合与重复采样问题，必要时对高频子集做 dropout 或动态降权。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>数据清洗</strong>：每个子集都有独立的清洗流程（去重、去 HTML、过滤低质量、语言识别）。清洗质量直接决定 BPC 下限。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>与 Chinchilla 的配合</strong>：Chinchilla 要求 token 数约为参数量的 20 倍。The Pile 约 410B tokens，足以支撑到 ~20B 参数模型的"计算最优"训练；更大模型需要更多数据（如 RedPajama、RefinedWeb、SlimPajama 等后续数据集）。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"把所有数据直接拼起来均匀采样就行"</strong>——错。均匀采样会让大子集（如 Pile-CC）主导训练，小而重要的学术/代码子集被淹没，模型在这些领域表现差。<br>2. <strong>"权重就是各子集的文件大小占比"</strong>——不一定。文件大小占比是自然占比，The Pile 的设计权重是人为调整后的，二者不同。<br>3. <strong>"BPC 越低的数据集越重要，应加大权重"</strong>——反了。BPC 低说明已学好，应<strong>降低</strong>权重把预算让给 BPC 高（还没学好）的子集。<br>4. <strong>"混合分布等于把各子集的文本物理拼接"</strong>——物理拼接只是实现手段之一；真正的目标是定义一个<strong>采样分布</strong>，训练时按该分布抽样。<br>5. <strong>"The Pile 是纯英文，所以只对英文有效"</strong>——The Pile 确实以英文为主，但其<strong>数据工程方法论</strong>（多源、加权、清洗、去污）对多语言数据集（如 mC4、ROOTS）同样适用。<br>6. <strong>"数据越多一定越好"</strong>——忽略质量与配比。低质量数据多了反而拉低模型能力（"garbage in, garbage out"）。<br>7. <strong>"验证集与训练集来自同一子集就行"</strong>——还要确保验证集与训练集<strong>无泄漏</strong>，且与下游 benchmark 无污染，否则评测失真。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Byte Pair Encoding (BPE) Merger</h3>
+            <p class="description">The Pile 等海量文本数据需要通过 BPE 算法压缩为 Token ID。在下方查看最频繁相邻字符是如何被一步步合并为新词元 (Token) 的。</p>
+
+            <div class="control-group">
+                <label for="bpe-input">输入待合并文本 (包含高频重复字):</label>
+                <input type="text" id="bpe-input" value="abacaba_abacaba" style="font-family:monospace;">
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn" id="bpe-step-btn">合并下一个高频对 (BPE Merge)</button>
+                <button class="btn btn-secondary" id="bpe-reset-btn">重置</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">
+                <div class="card" style="background: rgba(255,255,255,0.015);">
+                    <h5>当前分词状态 (Tokens List):</h5>
+                    <div id="bpe-tokens-container" class="vocab-tags"></div>
+                </div>
+                <div class="card" style="background: rgba(255,255,255,0.015);">
+                    <h5>合并日志:</h5>
+                    <div id="bpe-merge-log" style="font-family:monospace; font-size:0.8rem; height:120px; overflow-y:auto; line-height:1.5;"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let bpeTokens = [];
+            let mergeHistory = [];
+
+            function initBpe() {
+                const text = document.getElementById('bpe-input').value;
+                bpeTokens = text.split('');
+                mergeHistory = [];
+                document.getElementById('bpe-merge-log').innerHTML = '';
+                renderBpe();
+            }
+
+            function findMostFrequentPair() {
+                const counts = {};
+                for(let i=0; i<bpeTokens.length - 1; i++) {
+                    const pair = bpeTokens[i] + ',' + bpeTokens[i+1];
+                    counts[pair] = (counts[pair] || 0) + 1;
+                }
+                
+                let maxCount = 0;
+                let bestPair = null;
+                for(const pair in counts) {
+                    if(counts[pair] > maxCount && counts[pair] > 1) {
+                        maxCount = counts[pair];
+                        bestPair = pair;
+                    }
+                }
+                return { bestPair, count: maxCount };
+            }
+
+            function mergeBpe() {
+                const { bestPair, count } = findMostFrequentPair();
+                const log = document.getElementById('bpe-merge-log');
+                if(!bestPair) {
+                    log.innerHTML += "<span style='color:var(--text-muted)'>已无可合并的高频字符对。</span><br>";
+                    return;
+                }
+
+                const [p1, p2] = bestPair.split(',');
+                const merged = p1 + p2;
+                
+                const newTokens = [];
+                let i = 0;
+                while (i < bpeTokens.length) {
+                    if (i < bpeTokens.length - 1 && bpeTokens[i] === p1 && bpeTokens[i+1] === p2) {
+                        newTokens.push(merged);
+                        i += 2;
+                    } else {
+                        newTokens.push(bpeTokens[i]);
+                        i += 1;
+                    }
+                }
+                
+                bpeTokens = newTokens;
+                log.innerHTML += `合并对 <strong>'${p1}' + '${p2}'</strong> -> <strong>'${merged}'</strong> (共出现 ${count} 次)<br>`;
+                renderBpe();
+            }
+
+            function renderBpe() {
+                const container = document.getElementById('bpe-tokens-container');
+                container.innerHTML = '';
+                bpeTokens.forEach((tok, idx) => {
+                    const span = document.createElement('span');
+                    span.className = 'vocab-tag';
+                    span.style.borderColor = 'var(--accent)';
+                    span.textContent = tok;
+                    container.appendChild(span);
+                });
+            }
+
+            document.getElementById('bpe-step-btn').addEventListener('click', mergeBpe);
+            document.getElementById('bpe-reset-btn').addEventListener('click', initBpe);
+            document.getElementById('bpe-input').addEventListener('input', initBpe);
+
+            initBpe();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

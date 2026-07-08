@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>13 InstructGPT (RLHF & PPO Loss) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>13 InstructGPT (RLHF & PPO Loss)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>InstructGPT 是 OpenAI 于 2022 年发布的工作（论文 "Training language models to follow instructions with human feedback"），它首次系统性地提出了 <strong>RLHF（Reinforcement Learning from Human Feedback，基于人类反馈的强化学习）</strong> 的三阶段训练流程，并成功应用于 GPT-3 系列模型。这一方法直接催生了后来的 ChatGPT——可以说没有 InstructGPT 的 RLHF 流程，就没有 ChatGPT 的对话能力。</p>
+<p><strong>核心问题</strong>：大语言模型预训练后虽然拥有海量知识，但其优化目标是"预测下一个 token"（即最大化语料似然），这与人真正想要的"遵循指令、有帮助、安全"的目标并不一致。模型会输出流畅但无用、甚至有害的内容。单纯增大模型无法解决这个"对齐（Alignment）"问题。</p>
+<p><strong>InstructGPT 的三阶段解决方案</strong>：</p>
+<p>1. <strong>SFT（Supervised Fine-Tuning，监督微调）</strong>：用人类标注员编写的高质量"指令-回答"对微调预训练模型，让模型学会"按指令回答"的基本格式。<br>2. <strong>RM（Reward Model，奖励模型训练）</strong>：对同一个 prompt，让 SFT 模型生成多个回答，由人类标注员排序。用排序数据训练一个奖励模型，输入 prompt+response，输出一个标量奖励分数 $r(x,y)$，使其排序与人类偏好一致。<br>3. <strong>RLHF（PPO 强化学习微调）</strong>：以 SFT 模型为初始策略，用奖励模型的分数作为奖励信号，通过 PPO 算法更新策略网络，同时用 KL 散度惩罚防止策略偏离 SFT 模型太远（避免"奖励黑客"和语言能力退化）。</p>
+<p>在 Transformer 发展史中，InstructGPT 的地位是：<strong>它把"对齐"从哲学问题变成了工程问题</strong>——用人类偏好数据 + 强化学习，让大模型从"续写机器"变成"对话助手"。此后 Constitutional AI、DPO、RLAIF 等方法都是对这一框架的改进或替代。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>需要RM</th><th>需要RL</th><th>标注类型</th><th>稳定性</th><th>代表模型</th></tr></thead><tbody><tr><td>SFT</td><td>否</td><td>否</td><td>指令-回答对</td><td>高</td><td>早期 Alpaca</td></tr><tr><td>RLHF (PPO)</td><td>是</td><td>是</td><td>排序数据</td><td>中</td><td>InstructGPT, ChatGPT</td></tr><tr><td>RLAIF (Constitutional AI)</td><td>是(AI标注)</td><td>是</td><td>AI偏好数据</td><td>中</td><td>Claude</td></tr><tr><td>DPO</td><td>否</td><td>否</td><td>排序数据</td><td>高</td><td>LLaMA-2 Chat, Zephyr</td></tr><tr><td>GRPO</td><td>否(组内相对)</td><td>是</td><td>可省RM</td><td>中</td><td>DeepSeek-R1</td></tr></tbody></table><strong>RLHF vs DPO</strong>：DPO 的核心洞察是 RLHF 的最优解有闭式解 $\pi^*(y|x) \propto \pi_{ref}(y|x) e^{r(x,y)/\beta}$，因此可以跳过 RM 和 PPO，直接用偏好数据优化一个等价损失。DPO 更简单稳定，但 RLHF 在在线探索（模型主动发现新策略）方面有优势。
+<p><strong>RLHF vs RLAIF</strong>：RLAIF 用 AI（而非人类）做偏好标注，降低成本但可能引入 AI 自身偏差。Constitutional AI 是 RLAIF 的代表。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>InstructGPT 论文</strong>：Ouyang et al., "Training language models to follow instructions with human feedback", NeurIPS 2022.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>PPO 原论文</strong>：Schulman et al., "Proximal Policy Optimization Algorithms", 2017.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GAE</strong>：Schulman et al., "High-Dimensional Continuous Control Using Generalized Estimation", ICLR 2016.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DPO</strong>：Rafailov et al., "Direct Preference Optimization: Your Language Model is Secretly a Reward Model", NeurIPS 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GRPO</strong>：DeepSeek-R1 论文中的 Group Relative Policy Optimization。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>TRL 库</strong>：HuggingFace 的 <code>trl</code> 库实现了 PPOTrainer、DPOTrainer 等，是实践 RLHF 的最佳起点。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DeepSpeed-Chat</strong>：微软开源的 RLHF 全流程训练框架。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>策略梯度 (Policy Gradient)</td><td>RLHF 的理论基础，理解为什么用对数概率的梯度来更新策略</td></tr><tr><td>优势函数 (Advantage Function)</td><td>衡量当前动作相比基准的优劣，是 PPO 裁剪的核心量</td></tr><tr><td>重要性采样 (Importance Sampling)</td><td>PPO 用旧策略采集的数据更新新策略，需要用概率比修正</td></tr><tr><td>近端策略优化 (PPO, Proximal Policy Optimization)</td><td>限制策略更新幅度的核心算法，防止训练崩溃</td></tr><tr><td>KL 散度 (Kullback-Leibler Divergence)</td><td>约束新策略与 SFT 参考策略的距离，防止遗忘和奖励黑客</td></tr><tr><td>Bradley-Terry 模型</td><td>奖励模型训练的偏好建模基础</td></tr><tr><td>交叉熵损失</td><td>奖励模型的 pairwise ranking loss</td></tr></tbody></table>### 2.1 策略梯度回顾
+<p>强化学习中，策略 $\pi_\theta(a|s)$ 是给定状态 $s$ 下选择动作 $a$ 的概率分布。目标是最大化期望回报：</p>
+<p>$$J(\theta) = \mathbb{E}_{\tau \sim \pi_\theta}\left[\sum_t r_t\right]$$</p>
+<p>策略梯度定理告诉我们：</p>
+<p>$$\nabla_\theta J(\theta) = \mathbb{E}\left[\nabla_\theta \log \pi_\theta(a_t|s_t) \cdot A_t\right]$$</p>
+<p>其中 $A_t$ 是优势函数。直觉：如果某动作的优势为正（比平均好），就增大其概率；为负则降低。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 重要性采样与 PPO</h4>
+<p>用旧策略 $\pi_{\theta_{old}}$ 采集的数据来更新新策略 $\pi_\theta$，需要重要性采样修正：</p>
+<p>$$\nabla_\theta J = \mathbb{E}\left[\frac{\pi_\theta(a|s)}{\pi_{\theta_{old}}(a|s)} \nabla_\theta \log \pi_\theta(a|s) \cdot A\right] = \mathbb{E}\left[\nabla_\theta r(\theta) \cdot A\right]$$</p>
+<p>其中 $r(\theta) = \pi_\theta / \pi_{\theta_{old}}$ 是概率比。如果 $r(\theta)$ 偏离 1 太多，说明新旧策略差异过大，梯度估计方差爆炸。PPO 通过裁剪 $r(\theta)$ 到 $[1-\epsilon, 1+\epsilon]$ 来限制。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 KL 散度</h4>
+<p>$$D_{KL}(\pi_\theta \| \pi_{ref}) = \mathbb{E}_{a \sim \pi_\theta}\left[\log \frac{\pi_\theta(a|s)}{\pi_{ref}(a|s)}\right]$$</p>
+<p>它衡量两个分布的差异。在 RLHF 中，$\pi_{ref}$ 是 SFT 模型。KL 惩罚确保新模型不会为了追求高奖励而退化成乱码或"讨好型"输出。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 奖励模型训练（Bradley-Terry）</h4>
+<p>给定 prompt $x$ 和两个回答 $y_w$（人类偏好的）与 $y_l$（不偏好的），奖励模型 $r_\phi(x,y)$ 的训练损失为：</p>
+<p>$$\mathcal{L}_{RM}(\phi) = -\mathbb{E}_{(x,y_w,y_l)}\left[\log \sigma\left(r_\phi(x, y_w) - r_\phi(x, y_l)\right)\right]$$</p>
+<p>其中 $\sigma$ 是 sigmoid 函数。直觉：让 $r(x,y_w) > r(x,y_l)$，即偏好回答的奖励分数更高。这等价于 Bradley-Terry 偏好模型：</p>
+<p>$$P(y_w \succ y_l | x) = \sigma(r_\phi(x,y_w) - r_\phi(x,y_l)) = \frac{\exp(r(x,y_w))}{\exp(r(x,y_w)) + \exp(r(x,y_l))}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 RLHF 的 PPO 目标函数</h4>
+<p>RLHF 的最终优化目标（InstructGPT 论文公式）：</p>
+<p>$$\mathcal{L}_{RLHF}(\theta) = \underbrace{-\mathbb{E}_{x \sim \mathcal{D}, y \sim \pi_\theta(\cdot|x)}\left[r_\phi(x,y) - \beta \log\frac{\pi_\theta(y|x)}{\pi_{ref}(y|x)}\right]}_{\text{奖励 - KL 惩罚}} + \underbrace{\gamma \mathbb{E}_{x \sim \mathcal{D}_{pretrain}}\left[\log \pi_\theta(x)\right]}_{\text{预训练混合损失}}$$</p>
+<p>展开各部分：</p>
+<p><strong>（1）PPO 裁剪策略损失</strong>：</p>
+<p>$$\mathcal{L}_{clip}(\theta) = \hat{\mathbb{E}}_t\left[\min\left(r_t(\theta)\hat{A}_t, \; \text{clip}(r_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t\right)\right]$$</p>
+<p>其中概率比：</p>
+<p>$$r_t(\theta) = \frac{\pi_\theta(a_t|s_t)}{\pi_{\theta_{old}}(a_t|s_t)}$$</p>
+<p>$\hat{A}_t$ 是优势函数估计（通常用 GAE）。$\epsilon$ 是裁剪阈值（通常 0.2）。</p>
+<p><strong>裁剪的直觉</strong>：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">当 $\hat{A}_t > 0$（好动作）：我们想增大 $r_t$，但裁剪限制 $r_t \le 1+\epsilon$，防止过度利用。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">当 $\hat{A}_t < 0$（坏动作）：我们想减小 $r_t$，但裁剪限制 $r_t \ge 1-\epsilon$，防止过度惩罚。</li></ul><br><strong>（2）KL 惩罚项</strong>：</p>
+<p>有两种实现方式。InstructGPT 论文中采用<strong>将 KL 加入奖励</strong>的方式：</p>
+<p>$$R_t = r_\phi(x, y_t) - \beta \log\frac{\pi_\theta(y_t|x)}{\pi_{ref}(y_t|x)}$$</p>
+<p>其中 $\beta$ 是 KL 惩罚系数（通常 0.01~0.5）。每生成一个 token，即时 KL 惩罚为 $\beta \log\frac{\pi_\theta(a_t|s_t)}{\pi_{ref}(a_t|s_t)}$。</p>
+<p><strong>（3）预训练混合损失</strong>：</p>
+<p>$$\mathcal{L}_{PT} = \mathbb{E}_{x \sim \mathcal{D}_{pretrain}}\left[-\log \pi_\theta(x)\right]$$</p>
+<p>以权重 $\gamma$ 混入，防止模型在 RL 阶段遗忘预训练知识（如通用语言能力、事实知识）。InstructGPT 中 $\gamma$ 较小但非零。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 优势函数 GAE 估计</h4>
+<p>广义优势估计（GAE）用奖励和值函数计算：</p>
+<p>$$\hat{A}_t = \sum_{l=0}^{T-t} (\gamma\lambda)^l \delta_{t+l}, \quad \delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)$$</p>
+<p>其中 $\delta_t$ 是 TD 误差，$\gamma$ 是折扣因子，$\lambda$ 是 GAE 参数。在 RLHF 中，$r_t$ 是（带 KL 惩罚的）即时奖励，$V$ 是值函数（通常用一个额外的 Value Head 估计）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 奖励模型损失手算</h4>
+<p>假设 prompt $x$ = "解释量子纠缠"，两个回答：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$y_w$（好回答）：奖励模型输出 $r(x, y_w) = 2.5$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$y_l$（差回答）：奖励模型输出 $r(x, y_l) = 0.5$</li></ul><br>偏好概率：$P(y_w \succ y_l) = \sigma(2.5 - 0.5) = \sigma(2.0) \approx 0.8808$</p>
+<p>损失：$\mathcal{L} = -\log(0.8808) \approx 0.127$</p>
+<p>若模型输出颠倒（$r(y_w)=0.5, r(y_l)=2.5$）：$P = \sigma(-2.0) \approx 0.119$，$\mathcal{L} = -\log(0.119) \approx 2.127$。损失大幅增加，梯度推动模型纠正排序。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 PPO 裁剪手算</h4>
+<p>设某 token 的优势 $\hat{A} = 1.5$（好动作），$\epsilon = 0.2$：</p>
+<table><thead><tr><th>概率比 $r_t$</th><th>$r_t \hat{A}$</th><th>$\text{clip}(r_t)\hat{A}$</th><th>$\min$</th><th>梯度是否被截断</th></tr></thead><tbody><tr><td>1.0</td><td>1.5</td><td>1.5</td><td>1.5</td><td>否</td></tr><tr><td>1.1</td><td>1.65</td><td>1.65</td><td>1.65</td><td>否</td></tr><tr><td>1.2</td><td>1.8</td><td>1.8</td><td>1.8</td><td>否（边界）</td></tr><tr><td>1.3</td><td>1.95</td><td>1.8</td><td>1.8</td><td>是（被裁剪）</td></tr><tr><td>1.5</td><td>2.25</td><td>1.8</td><td>1.8</td><td>是</td></tr></tbody></table>当 $r_t > 1.2$ 时，$\min$ 取裁剪值 1.8，梯度不再增大——防止策略过度利用这个好动作。
+<p>设 $\hat{A} = -1.0$（坏动作）：</p>
+<table><thead><tr><th>$r_t$</th><th>$r_t \hat{A}$</th><th>$\text{clip}(r_t)\hat{A}$</th><th>$\min$</th><th>截断</th></tr></thead><tbody><tr><td>0.9</td><td>-0.9</td><td>-0.9</td><td>-0.9</td><td>否</td></tr><tr><td>0.8</td><td>-0.8</td><td>-0.8</td><td>-0.8</td><td>否（边界）</td></tr><tr><td>0.7</td><td>-0.7</td><td>-0.8</td><td>-0.8</td><td>是</td></tr></tbody></table>当 $r_t < 0.8$ 时，$\min$ 取裁剪值 $-0.8$——防止策略过度惩罚这个坏动作（避免矫枉过正）。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 KL 惩罚手算</h4>
+<p>模型输出回答 $y$，奖励模型打分 $R_{RM} = 2.5$。但由于为讨好人类，模型语气极端，与 SFT 模型偏离导致 KL 散度 $D_{KL} = 4.0$。</p>
+<p>若 $\beta = 0.5$，最终受约束奖励：</p>
+<p>$$R = 2.5 - 0.5 \times 4.0 = 2.5 - 2.0 = 0.5$$</p>
+<p>KL 惩罚大幅降低了有效奖励，迫使模型在"讨好人类"和"保持自然"之间平衡。若 $\beta = 0.01$，$R = 2.5 - 0.04 = 2.46$，惩罚几乎无效，模型可能走向"奖励黑客"。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 PPO 裁剪损失</h4>
+<p><pre><code class="language-python">import torch
+
+def ppo_clip_loss(prob_ratio, advantage, eps=0.2):
+    &quot;&quot;&quot;
+    prob_ratio: r_t(theta) = pi_new / pi_old, shape (batch,)
+    advantage: A_hat, shape (batch,)
+    &quot;&quot;&quot;
+    # 未裁剪的目标
+    surr1 = prob_ratio * advantage
+    # 裁剪后的目标
+    surr2 = torch.clamp(prob_ratio, 1 - eps, 1 + eps) * advantage
+    # 取最小值（保守更新），取负号因为我们要最大化目标
+    loss = -torch.min(surr1, surr2).mean()
+    return loss</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 奖励模型训练</h4>
+<p><pre><code class="language-python">def reward_model_loss(reward_w, reward_l):
+    &quot;&quot;&quot;
+    reward_w: 偏好回答的奖励分数, shape (batch,)
+    reward_l: 不偏好回答的奖励分数, shape (batch,)
+    &quot;&quot;&quot;
+    # Bradley-Terry 偏好损失
+    return -torch.nn.functional.logsigmoid(reward_w - reward_l).mean()</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 KL 惩罚计算</h4>
+<p><pre><code class="language-python">def kl_penalty(logprob_new, logprob_ref):
+    &quot;&quot;&quot;
+    logprob_new: log pi_theta(y|x), shape (batch, seq)
+    logprob_ref: log pi_ref(y|x), shape (batch, seq)
+    &quot;&quot;&quot;
+    # KL = E[log(pi_new / pi_ref)] = E[logprob_new - logprob_ref]
+    kl = (logprob_new - logprob_ref).mean()
+    return kl
+
+# 带KL惩罚的奖励
+def reward_with_kl(rm_score, logprob_new, logprob_ref, beta=0.05):
+    kl = (logprob_new - logprob_ref).sum(-1)  # 每个序列的KL
+    return rm_score - beta * kl</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.4 RLHF 训练循环骨架</h4>
+<p><pre><code class="language-python">def rlhf_step(policy_model, ref_model, reward_model, prompt_dataloader, 
+              optimizer, beta=0.05, eps=0.2, gamma_pt=0.1):
+    for prompts in prompt_dataloader:
+        # 1. 用当前策略生成回答
+        responses, logprobs_new = policy_model.generate_and_score(prompts)
+        
+        # 2. 用参考模型计算 logprob（不更新）
+        with torch.no_grad():
+            logprobs_ref = ref_model.score(prompts, responses)
+        
+        # 3. 奖励模型打分
+        with torch.no_grad():
+            rm_scores = reward_model(prompts, responses)
+        
+        # 4. 计算带 KL 惩罚的奖励
+        kl = (logprobs_new - logprobs_ref).sum(-1)
+        rewards = rm_scores - beta * kl
+        
+        # 5. 用旧策略的 logprob（PPO 需要两步：rollout + update）
+        with torch.no_grad():
+            logprobs_old = logprobs_new.detach()
+        
+        # 6. 计算优势（简化版，实际用 GAE + Value model）
+        advantages = rewards  # 简化：直接用奖励作为优势
+        
+        # 7. PPO 多轮更新
+        for _ in range(ppo_epochs):
+            logprobs_curr = policy_model.score(prompts, responses)
+            ratio = torch.exp(logprobs_curr - logprobs_old)
+            policy_loss = ppo_clip_loss(ratio, advantages, eps)
+            
+            # 预训练混合损失（可选）
+            pt_loss = -policy_model.logprob_on_pretrain_data()
+            
+            loss = policy_loss + gamma_pt * pt_loss
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong>概率比 $r_t$ 的计算</strong>：必须用 <code>torch.exp(logprob_new - logprob_old)</code>，而不是直接除概率。因为概率值很小，直接除会有数值不稳定问题。<br>2. <strong><code>logprob_old</code> 必须 detach</strong>：PPO 的重要性采样要求旧策略是固定的。<code>logprobs_old</code> 必须是 <code>no_grad</code> 上下文中计算的，不能参与梯度回传。<br>3. <strong>KL 惩罚的两种实现</strong>：<br>   - <strong>InstructGPT 方式</strong>：将 KL 加入奖励 $R = R_{RM} - \beta \cdot KL$，在 PPO 内部处理。<br>   - <strong>OpenAI 后期 / TRL 方式</strong>：将 KL 作为独立损失项 $\mathcal{L} = \mathcal{L}_{PPO} + \beta \cdot KL$。<br>   两者数学上可近似等价，但实现细节不同，注意区分。<br>4. <strong>PPO 的多轮更新（multi-epoch）</strong>：PPO 通常对同一批 rollout 数据做 4~10 轮更新。每轮需要重新计算 <code>logprobs_curr</code>，但 <code>logprobs_old</code> 保持不变。若更新轮数过多，$r_t$ 会严重偏离 1，裁剪频繁触发，训练效率下降。<br>5. <strong>Value model 的训练</strong>：优势函数需要值函数 $V(s)$ 的估计。InstructGPT 中值函数通常用一个额外的线性头（接在 policy model 的隐藏状态上），需要单独训练。很多简化实现省略了 value model，直接用奖励作为优势（高方差）。<br>6. <strong>生成与更新的分离</strong>：rollout（生成回答）和 update（梯度更新）是两个独立阶段。生成时模型在推理模式（<code>model.eval()</code> + <code>no_grad</code>），更新时切换到训练模式。<br>7. <strong><code>clip</code> 操作的方向</strong>：<code>torch.clamp(prob_ratio, 1-eps, 1+eps)</code> 限制的是概率比，不是梯度。裁剪后梯度仍可通过 <code>min</code> 操作回传，只是在裁剪区域梯度为零。<br>8. <strong>预训练混合损失</strong>：$\gamma$ 通常很小（如 0.1 甚至更低），但它的存在至关重要——没有它，模型在 RL 阶段会迅速遗忘通用语言能力，变成只会"讨好奖励模型"的退化模型。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <p><strong>论文</strong>：Ouyang et al., "Training language models to follow instructions with human feedback", OpenAI, 2022 (NeurIPS).</p>
+<p><strong>时代背景</strong>：2020 年 GPT-3 发布后，人们发现大模型虽然能 few-shot 学习，但并不真正"听指令"。你问它"请帮我写一首诗"，它可能续写成"关于春天的诗有很多种……"而非直接写诗。OpenAI 的核心洞察是：<strong>模型的能力（capability）和模型的对齐（alignment）是两件事</strong>。175B 的 GPT-3 能力足够，但对齐不足。与其继续增大模型，不如用人类偏好数据来对齐。</p>
+<p><strong>为什么用 RL 而非纯监督学习</strong>：SFT 需要大量高质量"指令-回答"对，标注成本高且难以覆盖多样性。RLHF 只需要人类做"排序"（比"写标准答案"容易得多），就能训练出奖励模型，再用 RL 自动探索最优回答。RL 还能优化那些难以用交叉熵表达的指标（如安全性、有帮助程度）。</p>
+<p><strong>PPO 的选择</strong>：OpenAI 选择 PPO 而非更简单的 REINFORCE，因为 PPO 的裁剪机制使训练更稳定，适合大模型这种高方差、高成本的训练场景。</p>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <p>1. <strong>$\beta$（KL 系数）的调节</strong>：<br>   - $\beta$ 太大：KL 惩罚过强，模型几乎不更新，RLHF 无效。<br>   - $\beta$ 太小：模型偏离 SFT 太远，出现"奖励黑客"（如重复奖励模型喜欢的短语）。<br>   - 经验值：0.01~0.5，通常从 0.1 开始调。InstructGPT 论文中报告 $\beta=0$ 时模型输出退化严重。<br>2. <strong>$\epsilon$（PPO 裁剪阈值）</strong>：通常 0.2。增大到 0.3 允许更大更新但风险更高；减小到 0.1 更保守但收敛慢。<br>3. <strong>PPO 更新轮数</strong>：4~10 轮。过多会导致 $r_t$ 偏离严重，裁剪频繁触发。可以用 early stopping（当平均裁剪比例超过阈值时停止）。<br>4. <strong>奖励模型的规模</strong>：通常与 SFT 模型同规模或略小。InstructGPT 中 RM 是 6B，policy 是 175B。RM 太小则无法捕捉复杂偏好，太大则训练和推理成本高。<br>5. <strong>标注数据量</strong>：SFT 需要约 1~3 万条高质量数据；RM 需要约 3~10 万条排序数据（每条含一个 prompt 和多个回答的排序）。质量比数量更重要。<br>6. <strong>DPO 作为替代</strong>：DPO（Direct Preference Optimization）跳过 RM 和 PPO，直接用偏好数据训练 policy。更简单稳定，但在某些场景下效果不如 RLHF。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"RLHF 就是 PPO"</strong>——错误。RLHF 是整个三阶段流程（SFT + RM + RL），PPO 只是第三阶段使用的 RL 算法之一。也可以用其他算法（如 DPO、GRPO）。<br>2. <strong>"KL 惩罚防止灾难性遗忘"</strong>——部分正确。KL 惩罚的主要作用是防止策略偏离 SFT 模型太远（导致输出质量下降或奖励黑客），而非严格意义上的"遗忘"。预训练混合损失才是防遗忘的。<br>3. <strong>"奖励模型越准越好"</strong>——不完全。RM 过于精确会导致过拟合人类的标注偏差。RM 的泛化能力比绝对精度更重要。<br>4. <strong>"PPO 的 clip 是在裁剪梯度"</strong>——错误。clip 裁剪的是概率比 $r_t$，进而影响目标函数值。在裁剪区域内梯度为零（因为 <code>min</code> 选择了裁剪项），但这不是直接裁剪梯度。<br>5. <strong>"优势函数就是奖励"</strong>——简化说法。严格来说，优势 $A = Q - V$，即动作价值减去状态价值。直接用奖励作为优势是高方差近似，仅适用于简单场景。<br>6. <strong>"RLHF 后模型能力一定提升"</strong>——不一定。RLHF 可能导致"对齐税"（Alignment Tax）：模型在某些基准测试上性能下降。这是 KL 惩罚和预训练损失存在的原因之一。<br>7. <strong>忽视 RM 的过度优化</strong>：RL 训练中 policy 会找到 RM 的弱点（reward hacking），如生成长但无意义的回答（因为 RM 偏好长回答）。KL 惩罚和定期更新 RM 是对策。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>PPO Policy Ratio Clip Sandbox</h3>
+            <p class="description">近端策略优化（PPO）通过裁剪比率限制参数的单步更新，保护策略稳定。调节概率比值与优势度，观察裁剪是否被触发。</p>
+
+            <div class="control-grid-3">
+                <div class="control-group">
+                    <label for="ppo-ratio">概率比值 r(θ): <span id="ppo-ratio-val">1.3</span></label>
+                    <input type="range" id="ppo-ratio" min="0.5" max="1.8" step="0.05" value="1.3">
+                </div>
+                <div class="control-group">
+                    <label for="ppo-adv">优势度 Advantage: <span id="ppo-adv-val">0.5</span></label>
+                    <input type="range" id="ppo-adv" min="-1.5" max="1.5" step="0.1" value="0.5">
+                </div>
+                <div class="control-group">
+                    <label for="ppo-eps">截断范围 ε: <span id="ppo-eps-val">0.2</span></label>
+                    <input type="range" id="ppo-eps" min="0.1" max="0.3" step="0.05" value="0.2">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">
+                <div class="card math-block" style="background: rgba(255,255,255,0.015); text-align:center;">
+                    <h5>原始更新量 (r × A)</h5>
+                    <div id="ppo-out-raw" style="font-size:2rem; font-weight:bold; color:var(--accent-pink);">...</div>
+                </div>
+                <div class="card math-block" style="background: rgba(16,185,129,0.05); text-align:center; border-color:var(--success);">
+                    <h5>PPO 限制后更新量</h5>
+                    <div id="ppo-out-clipped" style="font-size:2rem; font-weight:bold; color:var(--success);">...</div>
+                </div>
+            </div>
+            
+            <div id="ppo-alert-text" class="math-block" style="font-size:0.85rem; text-align:center;">
+                <!-- clip trigger log -->
+            </div>
+        </div>
+        <script>
+            function runPpoSim() {
+                const r = parseFloat(document.getElementById('ppo-ratio').value);
+                const A = parseFloat(document.getElementById('ppo-adv').value);
+                const eps = parseFloat(document.getElementById('ppo-eps').value);
+
+                document.getElementById('ppo-ratio-val').textContent = r.toFixed(2);
+                document.getElementById('ppo-adv-val').textContent = A.toFixed(2);
+                document.getElementById('ppo-eps-val').textContent = eps.toFixed(2);
+
+                const rawUpdate = r * A;
+                const clippedRatio = Math.max(1 - eps, Math.min(1 + eps, r));
+                const clippedUpdate = clippedRatio * A;
+
+                // For objective we typically minimize policy loss, which is -min(...)
+                document.getElementById('ppo-out-raw').textContent = rawUpdate.toFixed(3);
+                document.getElementById('ppo-out-clipped').textContent = clippedUpdate.toFixed(3);
+
+                const alertBox = document.getElementById('ppo-alert-text');
+                if (r > (1 + eps) && A > 0) {
+                    alertBox.innerHTML = `<span style="color:var(--accent-pink)">⚠️ 触发上限截断：由于优势度为正且动作比率过高，概率比值被截断为 ${(1+eps).toFixed(2)}，以防过度更新！</span>`;
+                } else if (r < (1 - eps) && A < 0) {
+                    alertBox.innerHTML = `<span style="color:var(--accent-pink)">⚠️ 触发下限截断：由于优势度为负且动作比率过低，概率被强行限制，防止过度抛弃该动作！</span>`;
+                } else {
+                    alertBox.innerHTML = `<span style="color:var(--success)">✅ 处于安全区间：PPO 允许按照原始更新更新模型参数。</span>`;
+                }
+            }
+
+            document.getElementById('ppo-ratio').addEventListener('input', runPpoSim);
+            document.getElementById('ppo-adv').addEventListener('input', runPpoSim);
+            document.getElementById('ppo-eps').addEventListener('input', runPpoSim);
+
+            runPpoSim();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

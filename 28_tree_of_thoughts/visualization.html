@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>28 Tree of Thoughts - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>28 Tree of Thoughts</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p><code>思维树</code>（Tree of Thoughts, ToT）是思维链（CoT）的树状泛化。CoT 是一条线性的推理链——从问题出发，一步步推到答案，中间没有分支也没有回溯。但现实中的复杂问题（如 24 点游戏、填字游戏、创意写作规划）往往需要在多个可能方向上探索、评估、剪枝和回溯。ToT 将大语言模型的推理过程建模为一棵<strong>搜索树</strong>：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>节点（Thought）</strong>：一个中间思维块，是一段连贯的推理片段（如 "13 - 9 = 4"）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>边</strong>：从一个思维状态到下一个思维状态的转移（由模型生成 $K$ 个候选下一步）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>评估器</strong>：模型自身充当评价器，对当前路径的可行性打分。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>搜索算法</strong>：使用 DFS（深度优先）或 BFS（广度优先）在树上搜索，支持回溯和剪枝。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>CoT 的局限在于它是"一条路走到黑"：如果某一步推理出错，后续所有步骤都建立在错误基础上，无法纠正。ToT 的动机是：</p>
+<p>1. <strong>多路径探索</strong>：在每一步生成多个候选思维，不把鸡蛋放在一个篮子里。<br>2. <strong>状态评估</strong>：让模型评估当前路径是否值得继续，及早发现死胡同。<br>3. <strong>回溯能力</strong>：当一条路径被判定为不可行时，回退到上一层尝试其他分支。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想</h4>
+<p>ToT 将推理过程抽象为四个关键操作的循环：</p>
+<table><thead><tr><th>操作</th><th>含义</th></tr></thead><tbody><tr><td><strong>Thought Decomposition</strong></td><td>将推理过程分解为离散的思维步骤</td></tr><tr><td><strong>Thought Generation</strong></td><td>从当前状态生成 $K$ 个候选下一步思维</td></tr><tr><td><strong>State Evaluation</strong></td><td>评估当前状态的价值（数值打分或排序）</td></tr><tr><td><strong>Search Algorithm</strong></td><td>用 DFS/BFS 在思维树上搜索，结合评估进行剪枝和回溯</td></tr></tbody></table>### 1.3 在 Transformer 发展史中的位置
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">2023 年 5 月，Yao 等人发表《Tree of Thoughts: Deliberate Problem Solving with Large Language Models》，将经典 AI 搜索算法（DFS/BFS/A*）重新引入 LLM 推理框架。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">ToT 是 CoT → Self-Consistency → 搜索增强推理的自然演进：CoT 是单条路径，Self-Consistency 是多条独立路径投票，ToT 则是路径间有结构关系的树搜索。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">后续工作如 Graph of Thoughts（GoT）进一步将树推广为图，允许思维节点之间的合并与循环。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>搜索结构</th><th>回溯</th><th>评估</th><th>计算开销</th><th>典型任务</th></tr></thead><tbody><tr><td>直接回答</td><td>无</td><td>无</td><td>无</td><td>1×</td><td>简单问答</td></tr><tr><td>CoT</td><td>线性链</td><td>无</td><td>无</td><td>1×</td><td>多步推理</td></tr><tr><td>Self-Consistency</td><td>$N$ 条独立链</td><td>无</td><td>投票</td><td>$N\times$</td><td>数学题</td></tr><tr><td>ToT (DFS)</td><td>树</td><td>有</td><td>逐状态</td><td>$O(K^D)$</td><td>24点、填字</td></tr><tr><td>ToT (BFS)</td><td>树+beam</td><td>有</td><td>逐层beam</td><td>$O(KbD)$</td><td>创意写作</td></tr><tr><td>Graph of Thoughts</td><td>图</td><td>有</td><td>节点合并</td><td>高</td><td>复杂推理</td></tr></tbody></table>### 10.1 ToT vs Self-Consistency
+<p>Self-Consistency 采样 $N$ 条<strong>独立</strong>的 CoT 路径再投票，路径之间没有结构关系；ToT 的路径构成一棵<strong>树</strong>，共享前缀，允许在中间步骤评估和回溯。Self-Consistency 更简单高效，ToT 更适合需要搜索的任务。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">10.2 ToT vs Graph of Thoughts (GoT)</h4>
+<p>GoT 将树推广为图，允许思维节点的合并（将多条路径的中间结果组合）和循环（迭代改进）。GoT 适合需要综合多个推理分支的复杂任务，但实现复杂度更高。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>原始论文</strong>：Yao et al., "Tree of Thoughts: Deliberate Problem Solving with Large Language Models", NeurIPS 2023</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Graph of Thoughts</strong>：Besta et al., "Graph of Thoughts: Solving Elaborate Problems with Large Language Models", AAAI 2024</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>LLM + Search 综述</strong>："Language Models as Search Engines: A Survey"</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>经典搜索算法</strong>：Russell & Norvig, *Artificial Intelligence: A Modern Approach*（A*、DFS、BFS 基础）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>相关项目</strong>：https://github.com/princeton-nlp/tree-of-thought-llm</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>树搜索算法 (DFS/BFS)</td><td>在中间状态节点的生成树上遍历搜索最佳推导链路</td></tr><tr><td>启发式搜索</td><td>利用模型自身评估状态价值，作为搜索的启发函数</td></tr><tr><td>状态空间搜索</td><td>将推理建模为状态空间中的路径寻找问题</td></tr><tr><td>剪枝 (Pruning)</td><td>当状态评估得分低于阈值时截断搜索分支，节省计算</td></tr><tr><td>采样与多样性</td><td>从模型中采样 $K$ 个候选思维时需要温度控制保证多样性</td></tr><tr><td>贝叶斯评分模型</td><td>将模型对状态的评估视为后验概率估计</td></tr></tbody></table>### 2.1 状态空间搜索详解
+<p>将推理过程形式化为状态空间搜索：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>状态空间</strong> $\mathcal{S}$：所有可能的中间推理状态（思维序列）的集合。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>初始状态</strong> $s_0$：空推理链，只有问题 $X$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>目标状态</strong> $s^* \in \mathcal{S}$：包含最终答案的状态。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>转移函数</strong> $T(s) = \{s_1, \dots, s_K\}$：从状态 $s$ 生成 $K$ 个后继状态（由 LLM 生成）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>评估函数</strong> $V(s) \in \mathbb{R}$：状态 $s$ 的价值估计（由 LLM 评估）。</li></ul>
+搜索目标：找到从 $s_0$ 到 $s^*$ 的路径，使得路径上状态的价值最大化。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 启发式搜索中的评估函数</h4>
+<p>经典 A* 算法使用 $f(s) = g(s) + h(s)$，其中 $g(s)$ 是已花费代价，$h(s)$ 是到目标的估计代价。ToT 中的评估函数 $V(s)$ 类似于 $h(s)$——它估计从当前状态到达正确答案的可能性。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 思维生成</h4>
+<p>在搜索的第 $t$ 层，从当前状态（思维路径）$s_t = [z^{(1)}, \dots, z^{(t)}]$ 生成 $K$ 个候选下一步思维：</p>
+<p>$$\{z^{(t+1)}_1, \dots, z^{(t+1)}_K\} \sim P_{\text{LLM}}(\cdot \mid X, z^{(1)}, \dots, z^{(t)})$$</p>
+<p>其中 $X$ 是原始问题，$z^{(i)}$ 是第 $i$ 步的思维。采样方式可以是贪心、temperature 采样或 few-shot 提示。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 状态评估</h4>
+<p>对当前路径 $[z^{(1)}, \dots, z^{(t)}]$，模型评估其可行性。有两种评估方式：</p>
+<p><strong>数值评估（Value）</strong>：</p>
+<p>$$v_t = P_{\text{LLM}}(\text{Value} \mid X, z^{(1)}, \dots, z^{(t)})$$</p>
+<p>输出等级映射为分数，如 <code>[Sure / Maybe / Impossible]</code> $\to [1.0, 0.5, 0.0]$。</p>
+<p><strong>投票评估（Vote）</strong>：</p>
+<p>$$v_t = \frac{1}{N} \sum_{i=1}^{N} \mathbb{1}[\text{LLM}_i \text{ votes for } s_t]$$</p>
+<p>让模型比较多个候选状态，投票选出最有希望的一个。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 BFS 搜索</h4>
+<p>在 BFS 中，每层保留 $b$ 个最优状态（beam width）：</p>
+<p>$$S_{t+1} = \text{Top-}b\left(\{s \oplus z_k : s \in S_t, k \in \{1,\dots,K\}\}, V\right)$$</p>
+<p>其中 $s \oplus z_k$ 表示在状态 $s$ 后追加思维 $z_k$，$\text{Top-}b$ 按 $V$ 值选取前 $b$ 个。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 DFS 搜索与回溯</h4>
+<p>DFS 递归探索：从当前状态 $s_t$ 生成候选 $z^{(t+1)}_k$，评估 $v_{t+1}$：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">若 $v_{t+1} > v_{\text{threshold}}$（如 $v > 0$），继续向下探索。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">若 $v_{t+1} \leq v_{\text{threshold}}$（如 <code>Impossible</code>），<strong>剪枝</strong>，回溯到 $s_t$ 尝试下一个候选。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">若所有候选都被剪枝，回溯到上一层 $s_{t-1}$。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 完整目标</h4>
+<p>ToT 的目标是找到价值最高的完整推理路径：</p>
+<p>$$\boxed{s^* = \arg\max_{s \in \text{Leaves}(\mathcal{T})} \sum_{t=1}^{T} v_t(s)}$$</p>
+<p>其中 $\mathcal{T}$ 是搜索树，$\text{Leaves}(\mathcal{T})$ 是叶子节点（包含最终答案的状态）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 24 点游戏</h4>
+<p><strong>问题</strong>：用 4, 9, 10, 13 四个数字，通过加减乘除得到 24。</p>
+<p><strong>CoT 模式</strong>（单条路径，可能失败）：<br><pre><code class="language-text">13 - 9 = 4, 4 × 4 = 16, 16 + 10 = 26... 不对，失败了。</code></pre><br>CoT 无法回溯，只能接受错误。</p>
+<p><strong>ToT 模式</strong>（树搜索+评估）：</p>
+<p><strong>第 1 层</strong>：生成 $K=3$ 个候选第一步操作：</p>
+<table><thead><tr><th>候选</th><th>操作</th><th>剩余数字</th><th>评估</th></tr></thead><tbody><tr><td>$z_1$</td><td>13 - 9 = 4</td><td>{4, 10, 4}</td><td>Maybe (0.5)</td></tr><tr><td>$z_2$</td><td>13 × 9 = 117</td><td>{117, 10, 4}</td><td>Impossible (0.0) → 剪枝</td></tr><tr><td>$z_3$</td><td>10 - 4 = 6</td><td>{6, 9, 13}</td><td>Maybe (0.5)</td></tr></tbody></table><strong>第 2 层</strong>（从 $z_1$ 继续）：剩余 {4, 10, 4}
+<table><thead><tr><th>候选</th><th>操作</th><th>剩余数字</th><th>评估</th></tr></thead><tbody><tr><td>$z_{1,1}$</td><td>10 - 4 = 6</td><td>{4, 6}</td><td>Maybe (0.5)</td></tr><tr><td>$z_{1,2}$</td><td>10 × 4 = 40</td><td>{4, 40}</td><td>Impossible (0.0) → 剪枝</td></tr></tbody></table><strong>第 3 层</strong>（从 $z_{1,1}$ 继续）：剩余 {4, 6}
+<table><thead><tr><th>候选</th><th>操作</th><th>结果</th><th>评估</th></tr></thead><tbody><tr><td>$z_{1,1,1}$</td><td>6 × 4 = 24</td><td>24 ✓</td><td>Sure (1.0)</td></tr></tbody></table><strong>找到解</strong>：$(13-9) \times (10-4) = 4 \times 6 = 24$。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 搜索过程可视化</h4>
+<p><pre><code class="language-text">[4,9,10,13]
+                       /     |      \
+              13-9=4   13×9=117   10-4=6
+              (Maybe)  (Impossible)  (Maybe)
+              /  \         ✗剪枝       /  \
+        10-4=6  10×4=40           13-9=4  ...
+        (Maybe)  (✗剪枝)          (Maybe)
+        /    \
+    6×4=24  6+4=10
+    (Sure!)  (Maybe)</code></pre></p>
+<p>ToT 通过评估和剪枝，避免了在"13×9=117"这种明显不可行的路径上浪费计算，最终找到了正确解。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p>ToT 是运行在 LLM 推理引擎之上的控制逻辑，不涉及模型参数修改。以下是核心框架：</p>
+<p><pre><code class="language-python">import torch
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+@dataclass
+class ThoughtNode:
+    &quot;&quot;&quot;思维树节点&quot;&quot;&quot;
+    thought: str           # 当前思维内容
+    state: str             # 完整推理路径（从根到当前）
+    children: List = field(default_factory=list)
+    value: float = 0.0     # 评估得分
+    is_terminal: bool = False
+
+class TreeOfThoughts:
+    def __init__(self, model, tokenizer, 
+                 num_branches=3,       # 每步生成 K 个候选
+                 max_depth=5,          # 最大搜索深度
+                 value_threshold=0.1,  # 剪枝阈值
+                 beam_width=3):        # BFS beam 宽度
+        self.model = model
+        self.tokenizer = tokenizer
+        self.K = num_branches
+        self.max_depth = max_depth
+        self.value_threshold = value_threshold
+        self.b = beam_width
+
+    def generate_thoughts(self, problem, current_state, k):
+        &quot;&quot;&quot;从当前状态生成 k 个候选下一步思维&quot;&quot;&quot;
+        prompt = f&quot;&quot;&quot;
+Problem: {problem}
+Current reasoning: {current_state}
+Generate {k} different next steps:
+&quot;&quot;&quot;
+        inputs = self.tokenizer(prompt, return_tensors=&quot;pt&quot;).to(self.model.device)
+        # 采样 k 次（temperature &gt; 0 保证多样性）
+        thoughts = []
+        with torch.no_grad():
+            for _ in range(k):
+                outputs = self.model.generate(
+                    **inputs,
+                    max_new_tokens=50,
+                    temperature=0.7,
+                    do_sample=True,
+                    top_p=0.9
+                )
+                thought = self.tokenizer.decode(outputs[0], skip_special_tokens=True)
+                thoughts.append(thought)
+        return thoughts
+
+    def evaluate_state(self, problem, state):
+        &quot;&quot;&quot;评估当前推理状态的价值&quot;&quot;&quot;
+        prompt = f&quot;&quot;&quot;
+Problem: {problem}
+Current reasoning: {state}
+Evaluate if this reasoning path can lead to a correct solution.
+Output: Sure / Maybe / Impossible
+&quot;&quot;&quot;
+        inputs = self.tokenizer(prompt, return_tensors=&quot;pt&quot;).to(self.model.device)
+        with torch.no_grad():
+            outputs = self.model.generate(**inputs, max_new_tokens=10)
+        response = self.tokenizer.decode(outputs[0], skip_special_tokens=True)
+        
+        # 映射为数值分数
+        score_map = {&quot;Sure&quot;: 1.0, &quot;Maybe&quot;: 0.5, &quot;Impossible&quot;: 0.0}
+        for key, val in score_map.items():
+            if key.lower() in response.lower():
+                return val
+        return 0.5  # 默认
+
+    def dfs_search(self, problem, node, depth):
+        &quot;&quot;&quot;DFS 搜索 + 回溯&quot;&quot;&quot;
+        if depth &gt;= self.max_depth or node.is_terminal:
+            return node
+        
+        # 生成 K 个候选思维
+        candidates = self.generate_thoughts(problem, node.state, self.K)
+        
+        for candidate in candidates:
+            child_state = node.state + &quot;\n&quot; + candidate
+            value = self.evaluate_state(problem, child_state)
+            
+            # 剪枝：价值低于阈值则跳过该分支
+            if value &lt; self.value_threshold:
+                continue  # 回溯到下一个候选
+            
+            child = ThoughtNode(thought=candidate, state=child_state, value=value)
+            node.children.append(child)
+            
+            # 递归向下搜索
+            result = self.dfs_search(problem, child, depth + 1)
+            if result and result.is_terminal:
+                return result  # 找到解，提前返回
+        
+        return None  # 所有候选都失败，回溯到上一层
+
+    def bfs_search(self, problem):
+        &quot;&quot;&quot;BFS 搜索 + beam&quot;&quot;&quot;
+        frontier = [ThoughtNode(thought=&quot;&quot;, state=problem)]
+        
+        for depth in range(self.max_depth):
+            all_candidates = []
+            for node in frontier:
+                thoughts = self.generate_thoughts(problem, node.state, self.K)
+                for t in thoughts:
+                    state = node.state + &quot;\n&quot; + t
+                    value = self.evaluate_state(problem, state)
+                    all_candidates.append(ThoughtNode(thought=t, state=state, value=value))
+            
+            # 保留 beam_width 个最优状态
+            all_candidates.sort(key=lambda x: x.value, reverse=True)
+            frontier = all_candidates[:self.b]
+            
+            # 检查是否找到解
+            for node in frontier:
+                if node.is_terminal:
+                    return node
+        
+        return frontier[0] if frontier else None</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 代码逐行解释</h4>
+<p>1. <code>ThoughtNode</code> 数据类：用树结构记录每个思维节点及其子节点、评估值。<br>2. <code>generate_thoughts</code>：用 <code>temperature=0.7, do_sample=True</code> 采样 $K$ 次，保证候选的多样性。<br>3. <code>evaluate_state</code>：构造评估 prompt，让模型输出 <code>Sure/Maybe/Impossible</code>，映射为数值。<br>4. <code>dfs_search</code>：递归 DFS，<code>value < threshold</code> 时 <code>continue</code>（剪枝），递归返回则回溯。<br>5. <code>bfs_search</code>：每层生成所有候选，按价值排序后保留 <code>beam_width</code> 个最优。</p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>剪枝阈值的选择</strong>：<code>value_threshold</code> 过高会过度剪枝，可能丢失正确路径；过低则失去剪枝效果，退化为暴力搜索。实践中常设为 0.1~0.3。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>$K$ 和 beam_width 的平衡</strong>：$K$（分支数）和 $b$（beam 宽度）的乘积决定每层 LLM 调用次数，直接关系到计算成本。$K \times b = 9$ 意味着每层 9 次模型调用。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>评估器的可靠性</strong>：ToT 的效果高度依赖状态评估的准确性。如果模型评估能力弱（给坏路径高分），搜索会被误导。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>最大深度限制</strong>：<code>max_depth</code> 防止无限递归，但过小可能找不到解。需要根据问题复杂度调整。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>终止条件检测</strong>：如何判断一个状态是"终态"（包含最终答案）？通常通过检查是否包含答案格式标记或满足问题约束。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.1 论文信息</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>标题</strong>：*Tree of Thoughts: Deliberate Problem Solving with Large Language Models*</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>作者</strong>：Shunyu Yao, Dian Yu, Jeffrey Zhao, Izhak Shafran, Thomas L. Griffiths, Yuan Cao, Karthik Narasimhan（Princeton & Google DeepMind）</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>时间</strong>：2023 年 5 月（NeurIPS 2023）</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.2 时代背景</h4>
+<p>CoT 和 Self-Consistency 在 2022 年取得成功后，研究者发现它们仍局限于"前馈式"推理——没有回溯、没有前瞻、没有中间评估。而经典 AI（如博弈树搜索、A* 算法）早已证明搜索在复杂问题中的威力。ToT 的贡献在于将经典搜索范式与 LLM 的生成和评估能力结合，让 LLM "三思而后行"（deliberate problem solving）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.3 关键实验结果</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>24 点游戏</strong>：GPT-4 + CoT 成功率 4%，GPT-4 + ToT 成功率 74%。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>创意写作</strong>：ToT 生成的故事连贯性和质量显著优于 CoT。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>填字游戏</strong>：ToT 在 New York Times 填字游戏上大幅超越 CoT。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 何时使用 ToT</h4>
+<table><thead><tr><th>场景</th><th>是否推荐 ToT</th></tr></thead><tbody><tr><td>需要搜索/规划的任务（24点、填字、迷宫）</td><td>强烈推荐</td></tr><tr><td>创意写作（需要探索多个方向）</td><td>推荐</td></tr><tr><td>标准数学题（有明确推理路径）</td><td>CoT 通常足够</td></tr><tr><td>简单事实问答</td><td>不推荐（开销过大）</td></tr></tbody></table>### 8.2 参数选择直觉
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>$K$（分支数）</strong>：3~5 是常用值。$K$ 太少缺乏多样性，太多则计算爆炸。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>beam_width $b$</strong>：与 $K$ 相当或略小。BFS 中 $b=3$ 是常见选择。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>max_depth</strong>：根据问题需要的推理步数设定。24 点通常 3 层（3 次运算）。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>temperature</strong>：生成思维时用 0.7~1.0 保证多样性；评估时用 0.0 保证一致性。</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 成本估算</h4>
+<p>ToT 的 LLM 调用次数约为 $O(K^D)$（DFS）或 $O(K \times b \times D)$（BFS）。对于 $K=3, D=4$ 的 DFS，最多需 $3^4 = 81$ 次调用，远高于 CoT 的 1 次。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "ToT 总是比 CoT 好"</h4>
+<p><strong>错误</strong>。对于有明确推理路径的任务（如标准数学题），CoT 已足够，ToT 的搜索开销可能带来边际收益甚至无收益。ToT 的优势在于需要探索和回溯的任务。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "评估器一定可靠"</h4>
+<p><strong>不一定</strong>。ToT 的评估器就是 LLM 自身，它可能给错误路径高分（尤其在小模型上）。评估器的可靠性是 ToT 成功的关键瓶颈。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "ToT 就是暴力搜索"</h4>
+<p><strong>错误</strong>。ToT 的核心是启发式剪枝——通过评估函数提前截断不可行路径，避免暴力枚举所有可能。没有有效评估的 ToT 退化为指数级暴力搜索。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 忽略计算成本</h4>
+<p>ToT 的 LLM 调用次数是 CoT 的数十到数百倍。在生产环境中，必须权衡准确率提升与推理成本。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Tree of Thoughts Explorer</h3>
+            <p class="description">观察思维树是如何生成多个候选推导路径并执行剪枝回溯的。点击“执行下一步搜索”，查看树节点状态的变迁。</p>
+
+            <div style="display:flex; gap:10px;">
+                <button class="btn" id="tot-next-btn">执行下一步搜索 (Search step)</button>
+                <button class="btn btn-secondary" id="tot-reset-btn">重置</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1.1fr 1fr; gap:15px; margin-top:20px;">
+                <div class="card" style="background:rgba(255,255,255,0.015); min-height:180px;">
+                    <h5>思维树搜索拓扑:</h5>
+                    <div id="tot-tree-render" style="font-family:monospace; font-size:0.85rem; line-height:1.8;"></div>
+                </div>
+                <div class="card" style="background:rgba(255,255,255,0.015);">
+                    <h5>决策日志 (DFS Logger):</h5>
+                    <div id="tot-log" style="font-family:monospace; font-size:0.8rem; line-height:1.5; color:var(--text-muted); height:140px; overflow-y:auto;"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let totStep = 0;
+            const totLog = document.getElementById('tot-log');
+            const totRender = document.getElementById('tot-tree-render');
+
+            const totSteps = [
+                {
+                    tree: "Start (Maybe)",
+                    log: "▶ 评估根状态。子分支探索中。<br>"
+                },
+                {
+                    tree: "Start (Maybe)<br>└── 13 * 9 = 117 (<span style='color:var(--accent-pink)'>Impossible</span>)",
+                    log: "探索分支 '13*9=117'。模型评估：Impossible。触发剪枝，不继续探索该分支底部的所有可能。<br>"
+                },
+                {
+                    tree: "Start (Maybe)<br>├── 13 * 9 = 117 (<span style='color:var(--accent-pink)'>Impossible</span>) [已剪枝]<br>└── 13 - 9 = 4 (Maybe)",
+                    log: "回溯，进入分支 '13-9=4'。模型评估：Maybe。允许继续探索。<br>"
+                },
+                {
+                    tree: "Start (Maybe)<br>├── 13 * 9 = 117 (<span style='color:var(--accent-pink)'>Impossible</span>) [已剪枝]<br>└── 13 - 9 = 4 (Maybe)<br>&nbsp;&nbsp;&nbsp;&nbsp;└── 4 + 10 = 14 (Maybe)",
+                    log: "探索下级分支 '4+10=14'。模型评估：Maybe。<br>"
+                },
+                {
+                    tree: "Start (Maybe)<br>├── 13 * 9 = 117 (<span style='color:var(--accent-pink)'>Impossible</span>) [已剪枝]<br>└── 13 - 9 = 4 (Maybe)<br>&nbsp;&nbsp;&nbsp;&nbsp;└── 4 + 10 = 14 (Maybe)<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── 14 + 10 = 24 (<span style='color:var(--success)'>Sure</span>)",
+                    log: "探索最终节点 '14+10=24'。模型评估：Sure！找到可行性推导链条，搜索停止。<br>"
+                }
+            ];
+
+            function searchTot() {
+                if (totStep >= totSteps.length) return;
+                const node = totSteps[totStep];
+                totRender.innerHTML = node.tree;
+                totLog.innerHTML += node.log;
+                totStep++;
+            }
+
+            document.getElementById('tot-next-btn').addEventListener('click', searchTot);
+            document.getElementById('tot-reset-btn').addEventListener('click', () => {
+                totStep = 0;
+                totRender.textContent = "";
+                totLog.textContent = "";
+            });
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

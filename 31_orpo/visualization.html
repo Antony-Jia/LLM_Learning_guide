@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>31 ORPO (Odds Ratio Preference Optimization) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>31 ORPO (Odds Ratio Preference Optimization)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>ORPO（Odds Ratio Preference Optimization）是 Hong 等人在 2024 年提出的对齐方法。它将<strong>监督微调（SFT）和偏好对齐（Alignment）融合为一步训练</strong>，完全不需要参考模型（Reference Model），极大降低了训练显存和工程复杂度。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 要解决的核心问题</h4>
+<p>传统偏好对齐方法的显存开销：</p>
+<table><thead><tr><th>方法</th><th>需要的模型</th><th>显存（7B 模型）</th></tr></thead><tbody><tr><td>RLHF (PPO)</td><td>Policy + Reference + Reward + Critic</td><td>~4x 模型大小</td></tr><tr><td>DPO</td><td>Policy + Reference</td><td>~2x 模型大小</td></tr><tr><td>ORPO</td><td>仅 Policy</td><td>~1x 模型大小</td></tr></tbody></table>DPO 虽然比 PPO 简单很多，但仍需要一个冻结的参考模型 $\pi_{\text{ref}}$ 来计算 KL 约束。ORPO 的洞察是：<strong>通过在 SFT 损失中直接嵌入"几率比"惩罚，可以在不需要参考模型的情况下实现偏好对齐</strong>。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心思想：几率比</h4>
+<p>ORPO 的理论基础来自统计学中的<strong>几率（Odds）</strong>和<strong>几率比（Odds Ratio）</strong>：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>几率</strong>：事件发生概率与不发生概率的比值 $\text{odds} = \frac{p}{1-p}$</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>几率比</strong>：两个事件几率的比值 $\text{OR} = \frac{\text{odds}_1}{\text{odds}_2}$</li></ul>
+ORPO 用几率比来衡量模型对 Chosen 答案的偏好程度相对于 Rejected 答案的偏好程度，并将这个比值作为惩罚项加入 SFT 损失。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 在对齐方法发展中的位置</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2022</strong>：InstructGPT (RLHF) — 需要 4 个模型，工程复杂</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2023</strong>：DPO — 需要 2 个模型，简化但仍有参考模型开销</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2024</strong>：ORPO — 只需 1 个模型，SFT + 对齐一步完成</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>2024</strong>：SimPO — 进一步简化，连几率都不需要，直接用 log概率差</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>几率 (Odds)</td><td>将概率 $p$ 映射到 $[0, \infty)$ 的尺度，放大极端值的差异</td></tr><tr><td>几率比 (Odds Ratio)</td><td>衡量两个事件几率的相对大小，是 ORPO 的核心度量</td></tr><tr><td>Sigmoid 函数</td><td>将几率比的对数映射回 $[0, 1]$ 概率空间</td></tr><tr><td>交叉熵损失 (SFT Loss)</td><td>对 Chosen 答案的标准语言模型训练目标</td></tr><tr><td>对数几率 (Log-Odds)</td><td>几率比取对数后具有可加性，便于梯度优化</td></tr></tbody></table>### 2.1 几率的直觉
+<p>概率 $p$ 和几率 $\text{odds} = p/(1-p)$ 的关系：</p>
+<table><thead><tr><th>概率 $p$</th><th>几率 $\text{odds}$</th><th>含义</th></tr></thead><tbody><tr><td>0.01</td><td>0.01</td><td>极不可能</td></tr><tr><td>0.1</td><td>0.11</td><td>不太可能</td></tr><tr><td>0.5</td><td>1.0</td><td>五五开</td></tr><tr><td>0.9</td><td>9.0</td><td>很可能</td></tr><tr><td>0.99</td><td>99.0</td><td>几乎确定</td></tr></tbody></table>几率将概率从 $[0,1]$ 映射到 $[0, \infty)$，在极端值附近有更大的"分辨率"：从 $p=0.9$ 到 $p=0.99$，概率只增加了 0.09，但几率增加了 90。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 几率比的对数性质</h4>
+<p>$$\log \text{OR} = \log \text{odds}(y_w) - \log \text{odds}(y_l)$$</p>
+<p>对数几率比具有可加性，且 $\log \text{OR} > 0$ 表示偏好 $y_w$，$\log \text{OR} < 0$ 表示偏好 $y_l$。Sigmoid 后：</p>
+<p>$$\sigma(\log \text{OR}) = \frac{1}{1 + e^{-\log \text{OR}}}$$</p>
+<p>当 $\log \text{OR} \to \infty$ 时 $\sigma \to 1$（强烈偏好 Chosen），当 $\log \text{OR} \to -\infty$ 时 $\sigma \to 0$（强烈偏好 Rejected）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 几率定义</h4>
+<p>$$\text{odds}(y \mid x) = \frac{P_\theta(y \mid x)}{1 - P_\theta(y \mid x)}$$</p>
+<p>其中 $P_\theta(y \mid x) = \prod_{t=1}^{T} P_\theta(y_t \mid x, y_{<t})$ 是模型对整个回答序列的生成概率。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 几率比</h4>
+<p>$$\text{OR}_\theta(y_w, y_l \mid x) = \frac{\text{odds}(y_w \mid x)}{\text{odds}(y_l \mid x)} = \frac{P_\theta(y_w \mid x) / (1 - P_\theta(y_w \mid x))}{P_\theta(y_l \mid x) / (1 - P_\theta(y_l \mid x))}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 ORPO 损失函数</h4>
+<p>$$\mathcal{L}_{\text{ORPO}}(\theta) = \mathcal{L}_{\text{SFT}}(\theta) - \alpha \cdot \log \sigma \left( \log \text{OR}_\theta(y_w, y_l \mid x) \right)$$</p>
+<p>其中：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$\mathcal{L}_{\text{SFT}} = -\log P_\theta(y_w \mid x)$：对 Chosen 答案的标准自回归交叉熵损失</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\alpha$：控制偏好惩罚强度的超参数（通常 $\alpha = 0.1 \sim 1.0$）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\sigma$：Sigmoid 函数</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 与 DPO 的对比</h4></p>
+<p>DPO 损失：</p>
+<p>$$\mathcal{L}_{\text{DPO}} = -\log \sigma\left(\beta \log \frac{\pi_\theta(y_w)}{\pi_{\text{ref}}(y_w)} - \beta \log \frac{\pi_\theta(y_l)}{\pi_{\text{ref}}(y_l)}\right)$$</p>
+<p>关键区别：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">DPO 需要 $\pi_{\text{ref}}$ 计算 KL 约束，ORPO 不需要</li><li style="margin-bottom: 5px; color: var(--text-secondary);">DPO 没有 SFT 项（需要先 SFT 再 DPO），ORPO 将 SFT 和对齐合为一步</li><li style="margin-bottom: 5px; color: var(--text-secondary);">DPO 用对数概率差，ORPO 用对数几率比</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 几率比手算</h4>
+<p>设模型对 Chosen 答案的平均概率 $P(y_w) = 0.8$，对 Rejected 答案 $P(y_l) = 0.2$：</p>
+<p>1. Chosen 几率：$\text{odds}(y_w) = 0.8 / (1 - 0.8) = 0.8 / 0.2 = 4.0$<br>2. Rejected 几率：$\text{odds}(y_l) = 0.2 / (1 - 0.2) = 0.2 / 0.8 = 0.25$<br>3. 几率比：$\text{OR} = 4.0 / 0.25 = 16.0$<br>4. 对数几率比：$\log(16.0) \approx 2.77$<br>5. Sigmoid：$\sigma(2.77) \approx 0.941$<br>6. 惩罚项：$-\log(0.941) \approx 0.061$（很小，模型已经偏好正确答案）</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 训练动态</h4>
+<table><thead><tr><th>训练阶段</th><th>$P(y_w)$</th><th>$P(y_l)$</th><th>$\log \text{OR}$</th><th>$\sigma(\log \text{OR})$</th><th>惩罚</th></tr></thead><tbody><tr><td>初始</td><td>0.5</td><td>0.5</td><td>0</td><td>0.5</td><td>0.693</td></tr><tr><td>中期</td><td>0.7</td><td>0.3</td><td>1.07</td><td>0.74</td><td>0.30</td></tr><tr><td>后期</td><td>0.9</td><td>0.1</td><td>4.39</td><td>0.99</td><td>0.01</td></tr></tbody></table>随着训练进行，模型越来越偏好 Chosen，惩罚项趋近于 0。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.3 与 DPO 的显存对比</h4>
+<p>以 7B 模型为例（FP16，每个模型 14GB）：</p>
+<table><thead><tr><th>方法</th><th>模型数量</th><th>训练显存</th><th>额外推理开销</th></tr></thead><tbody><tr><td>PPO</td><td>4 (Policy + Ref + RM + Critic)</td><td>~56GB+</td><td>有（RM 推理）</td></tr><tr><td>DPO</td><td>2 (Policy + Ref)</td><td>~28GB</td><td>无</td></tr><tr><td>ORPO</td><td>1 (Policy)</td><td>~14GB</td><td>无</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def orpo_loss(model, chosen_ids, chosen_mask, rejected_ids, rejected_mask, alpha=0.1):
+    &quot;&quot;&quot;ORPO 损失函数
+    model: 语言模型
+    chosen_ids/rejected_ids: [batch, seq_len] token ids
+    chosen_mask/rejected_mask: [batch, seq_len] attention mask
+    &quot;&quot;&quot;
+    # 1. 计算 Chosen 的 log 概率（SFT loss）
+    chosen_logits = model(chosen_ids, attention_mask=chosen_mask).logits
+    chosen_logps = compute_logps(chosen_logits, chosen_ids, chosen_mask)
+    sft_loss = -chosen_logps.mean()  # 标准 SFT 交叉熵
+    
+    # 2. 计算 Rejected 的 log 概率
+    rejected_logits = model(rejected_ids, attention_mask=rejected_mask).logits
+    rejected_logps = compute_logps(rejected_logits, rejected_ids, rejected_mask)
+    
+    # 3. 转换为概率
+    chosen_probs = torch.exp(chosen_logps)
+    rejected_probs = torch.exp(rejected_logps)
+    
+    # 4. 计算几率 (Odds = p / (1 - p))
+    odds_chosen = chosen_probs / (1.0 - chosen_probs + 1e-8)
+    odds_rejected = rejected_probs / (1.0 - rejected_probs + 1e-8)
+    
+    # 5. 几率比
+    odds_ratio = odds_chosen / (odds_rejected + 1e-8)
+    
+    # 6. 偏好惩罚项: -log(sigmoid(log(OR)))
+    or_penalty = -F.logsigmoid(torch.log(odds_ratio + 1e-8))
+    
+    # 7. 总损失 = SFT + alpha * 偏好惩罚
+    total_loss = sft_loss + alpha * or_penalty.mean()
+    return total_loss, sft_loss.item(), or_penalty.mean().item()
+
+def compute_logps(logits, labels, mask):
+    &quot;&quot;&quot;计算序列的对数概率（忽略 padding）&quot;&quot;&quot;
+    # Shift for next-token prediction
+    shift_logits = logits[..., :-1, :].contiguous()
+    shift_labels = labels[..., 1:].contiguous()
+    shift_mask = mask[..., 1:].contiguous()
+    
+    # 计算每个 token 的 log 概率
+    log_probs = F.log_softmax(shift_logits, dim=-1)
+    token_logps = log_probs.gather(-1, shift_labels.unsqueeze(-1)).squeeze(-1)
+    
+    # 只对非 padding 位置求和
+    token_logps = token_logps * shift_mask
+    return token_logps.sum(dim=-1)  # [batch]</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>无参考模型</strong>：ORPO 只需要在当前 Policy 模型上跑一次前向传播算出 $y_w$ 和 $y_l$ 的概率即可，不需要运行任何 $\pi_{\text{ref}}$ 模型，显存优化显著。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>SFT + 对齐一步完成</strong>：ORPO 不需要先做 SFT 再做对齐（DPO 的标准流程），一步训练即可。这简化了训练 pipeline。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>$\alpha$ 的选择</strong>：$\alpha$ 控制偏好惩罚的强度。$\alpha$ 太大可能过度抑制模型生成能力，太小则对齐效果不足。通常 $\alpha \in [0.1, 1.0]$。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>几率的数值稳定性</strong>：当 $P(y)$ 接近 0 或 1 时，$\text{odds} = P/(1-P)$ 可能数值不稳定。实际实现中需要加 $\epsilon$ 防止除零。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>与 SimPO 的关系</strong>：SimPO 进一步简化了 ORPO，直接用 $\log P(y_w) - \log P(y_l)$（不需要几率变换），并用一个固定缩放因子替代 $\alpha$，更加简洁高效。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>ORPO Odds Ratio Margin Calculator</h3>
+            <p class="description">ORPO 通过几率比惩罚项来对比 Chosen 与 Rejected。调节 Chosen 与 Rejected 的生成概率，观察 Odds 变化。</p>
+
+            <div class="control-grid-2">
+                <div class="control-group">
+                    <label for="orpo-pw">Chosen 答案概率: <span id="orpo-pw-val">0.70</span></label>
+                    <input type="range" id="orpo-pw" min="0.30" max="0.95" step="0.05" value="0.70">
+                </div>
+                <div class="control-group">
+                    <label for="orpo-pl">Rejected 答案概率: <span id="orpo-pl-val">0.30</span></label>
+                    <input type="range" id="orpo-pl" min="0.05" max="0.60" step="0.05" value="0.30">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-top:20px;">
+                <div class="card math-block" style="background: rgba(255,255,255,0.015); text-align:center;">
+                    <h5>几率比 Odds Ratio</h5>
+                    <div id="orpo-ratio-out" style="font-size:2rem; font-weight:bold; color:var(--accent);">5.44</div>
+                </div>
+                <div class="card math-block" style="background: rgba(0, 255, 135, 0.05); text-align:center; border-color:var(--success);">
+                    <h5 style="color:var(--success);">几率比损失 penalty</h5>
+                    <div id="orpo-penalty-out" style="font-size:2rem; font-weight:bold; color:var(--success);">0.15</div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function runOrpoSim() {
+                const pw = parseFloat(document.getElementById('orpo-pw').value);
+                const pl = parseFloat(document.getElementById('orpo-pl').value);
+
+                document.getElementById('orpo-pw-val').textContent = pw.toFixed(2);
+                document.getElementById('orpo-pl-val').textContent = pl.toFixed(2);
+
+                const odds_w = pw / (1.0 - pw);
+                const odds_l = pl / (1.0 - pl);
+                const ratio = odds_w / odds_l;
+
+                const log_ratio = Math.log(ratio);
+                // -log(1 / (1 + exp(-x)))
+                const penalty = -Math.log(1 / (1 + Math.exp(-log_ratio)));
+
+                document.getElementById('orpo-ratio-out').textContent = ratio.toFixed(2);
+                document.getElementById('orpo-penalty-out').textContent = penalty.toFixed(4);
+            }
+
+            document.getElementById('orpo-pw').addEventListener('input', runOrpoSim);
+            document.getElementById('orpo-pl').addEventListener('input', runOrpoSim);
+            runOrpoSim();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

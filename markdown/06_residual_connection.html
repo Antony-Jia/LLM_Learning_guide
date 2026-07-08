@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>06 Residual Connection - Transformer Math Guide Visualization</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 30px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.9rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.8rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 45px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 8px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin-bottom: 24px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-top: 36px;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+}
+
+h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+p {
+    font-size: 0.97rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+}
+
+.description {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 242, 254, 0.3);
+}
+
+.btn:active {
+    transform: translateY(0);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: none;
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+.control-group label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.9rem;
+    outline: none;
+    transition: var(--transition);
+}
+
+input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--accent);
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+pre[class*="language-"] {
+    margin-top: 15px;
+    margin-bottom: 25px;
+    border-radius: 12px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.85rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 0.9rem;
+}
+
+th, td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+tr:hover {
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.03);
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 4px 8px 8px 4px;
+    margin: 15px 0;
+    font-family: 'Cambria', 'Georgia', serif;
+}
+
+.math-block code {
+    background: none;
+    padding: 0;
+    font-size: 1.05rem;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.88rem;
+    color: var(--accent);
+}
+
+.vocab-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.vocab-tag {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.vocab-tag:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.vocab-tag.active {
+    background: rgba(0, 242, 254, 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.matrix-grid {
+    display: grid;
+    gap: 4px;
+    margin-top: 10px;
+}
+
+.matrix-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    text-align: center;
+    padding: 8px 4px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    border-radius: 4px;
+    transition: var(--transition);
+}
+
+.matrix-cell.highlighted {
+    border-color: #fff;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+    z-index: 2;
+}
+
+.output-vector-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.output-vector-block {
+    background: rgba(16, 185, 129, 0.05);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.output-vector-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.vector-vals {
+    font-family: monospace;
+    font-weight: 600;
+    color: var(--success);
+}
+
+.pe-matrix-heatmap {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.matrix-text-render {
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.step-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.residual-flowchart {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.flow-block {
+    border: 1.5px solid;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: rgba(10, 15, 30, 0.8);
+    text-align: center;
+    min-width: 140px;
+}
+
+.flow-arrow {
+    margin: 8px 0;
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.ce-target-btn.active {
+    background: #FF5E62;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(255, 94, 98, 0.3);
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item" id="nav-item-01">
+            <a href="./01_token_embedding.html">
+                <span class="nav-item-num">01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-02">
+            <a href="./02_positional_encoding.html">
+                <span class="nav-item-num">02</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-03">
+            <a href="./03_self_attention.html">
+                <span class="nav-item-num">03</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-04">
+            <a href="./04_multi_head_attention.html">
+                <span class="nav-item-num">04</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-05">
+            <a href="./05_feed_forward.html">
+                <span class="nav-item-num">05</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active" id="nav-item-06">
+            <a href="./06_residual_connection.html">
+                <span class="nav-item-num">06</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-07">
+            <a href="./07_layer_norm.html">
+                <span class="nav-item-num">07</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-08">
+            <a href="./08_softmax_cross_entropy.html">
+                <span class="nav-item-num">08</span>
+                <span>Softmax + Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-09">
+            <a href="./09_backpropagation.html">
+                <span class="nav-item-num">09</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>06 Residual Connection</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p><code>Residual Connection</code> 的核心思想是：子层处理完之后，不要把原输入丢掉，而是加回来。</p>
+<p>这有两个主要作用：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">保留原始信息</li><li style="margin-bottom: 5px; color: var(--text-secondary);">让深层网络更容易训练</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>向量加法</td><td>直接把输入和子层输出相加</td></tr><tr><td>恒等映射</td><td>让信息可以直接穿过网络</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <p><code>y = x + F(x)</code></p>
+<p>其中：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>x</code> 是输入</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>F(x)</code> 是某个子层，例如 attention 或 FFN</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <p>如果：</p>
+<p><pre><code class="language-text">x = [1.0, 2.0, 3.0]
+F(x) = [0.1, -0.2, 0.3]</code></pre></p>
+<p>那么：</p>
+<p><pre><code class="language-text">y = [1.1, 1.8, 3.3]</code></pre></p>
+<p>这说明输出里同时保留了原输入和新增修正量。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn as nn
+
+torch.manual_seed(0)
+
+class SmallSublayer(nn.Module):
+    def __init__(self, dim: int):
+        super().__init__()
+        self.linear = nn.Linear(dim, dim)
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        return torch.relu(self.linear(x))
+
+dim = 4
+x = torch.randn(3, dim)
+sublayer = SmallSublayer(dim)
+fx = sublayer(x)
+y = x + fx
+
+print(&quot;x:&quot;)
+print(x)
+print(&quot;F(x):&quot;)
+print(fx)
+print(&quot;y = x + F(x):&quot;)
+print(y)</code></pre></p>
+<p>对应独立代码文件：<code>../code/06_residual_connection.py</code></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">相加前后维度必须一致。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">残差不是替代子层，而是给子层增加一条直接通路。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Residual Connection Flow & Backprop (残差连接)</h3>
+            <p class="description">残差连接是在子层计算结果上，再把原本的输入加回来：<code>y = x + F(x)</code>。这创建了一条直接回传梯度的通路。</p>
+
+            <div class="tab-nav" style="display: flex; gap: 5px; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+                <button class="btn btn-secondary active res-mode-btn" onclick="switchResMode('forward')">前向计算流程 (Forward)</button>
+                <button class="btn btn-secondary res-mode-btn" onclick="switchResMode('backward')">反向传播流程 (Backward)</button>
+            </div>
+
+            <!-- Forward Mode -->
+            <div id="res-forward-area">
+                <div class="control-grid-2">
+                    <div class="control-group">
+                        <label>原始输入 x [x1, x2, x3]:</label>
+                        <div style="display:flex; gap:5px;">
+                            <input type="number" id="res-x1" value="1.0" step="0.1" style="width:60px;">
+                            <input type="number" id="res-x2" value="2.0" step="0.1" style="width:60px;">
+                            <input type="number" id="res-x3" value="3.0" step="0.1" style="width:60px;">
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <label>子层输出 F(x) [f1, f2, f3]:</label>
+                        <div style="display:flex; gap:5px;">
+                            <input type="number" id="res-f1" value="0.1" step="0.1" style="width:60px;">
+                            <input type="number" id="res-f2" value="-0.2" step="0.1" style="width:60px;">
+                            <input type="number" id="res-f3" value="0.3" step="0.1" style="width:60px;">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="residual-flowchart" style="margin-top: 20px;">
+                    <div class="flow-block" style="border-color:#4FACFE;">
+                        <strong>x (Input)</strong>
+                        <div id="res-disp-x" style="font-family:monospace; margin-top:5px;">[1.0, 2.0, 3.0]</div>
+                    </div>
+                    <div class="flow-arrow">──┬───────────────────→ ➕ ──→ <strong>y (Output)</strong><br><span id="res-disp-y" style="font-family:monospace; color:var(--success);">[1.1, 1.8, 3.3]</span></div>
+                    <div style="display: flex; flex-direction: column; align-items: center; margin-top: 5px;">
+                        <span style="font-size:1.2rem;">│</span>
+                        <div class="flow-block" style="border-color:#FF5E62; padding: 10px;">
+                            <strong>F(x) (Sublayer)</strong>
+                            <div id="res-disp-f" style="font-family:monospace; margin-top:5px;">[0.1, -0.2, 0.3]</div>
+                        </div>
+                        <span style="font-size:1.2rem;">│</span>
+                        <span style="font-size:1.2rem;">└────────────────────→ ┘</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Backward Mode -->
+            <div id="res-backward-area" style="display:none;">
+                <div class="math-block" style="font-size: 0.9rem;">
+                    <strong>梯度恒等流动分析:</strong><br>
+                    若 <code>y = x + F(x)</code>，根据微积分链式法则，损失 $L$ 对原始输入 $x$ 的梯度为：
+                    <div style="margin: 10px 0; text-align: center; font-size:1.1rem; color:var(--accent);">
+                        <code>dL/dx = dL/dy * (dy/dx) = dL/dy * (1 + dF(x)/dx) = dL/dy + dL/dy * dF/dx</code>
+                    </div>
+                    即使子层 $F(x)$ 的梯度 <code>dF/dx</code> 衰减为 0（如梯度消失），梯度依然可以通过 <code>1</code> 直接无损传回输入 <code>x</code>：<code>dL/dx = dL/dy</code>!
+                </div>
+                
+                <div class="residual-flowchart" style="margin-top: 20px;">
+                    <div class="flow-block" style="border-color:var(--success);">
+                        <strong>dL/dy (Loss Grad)</strong>
+                        <div style="font-family:monospace; margin-top:5px;">[0.8, -0.4, 0.5]</div>
+                    </div>
+                    <div class="flow-arrow">←── ➕ ◀─────────────────── 🧠 (Backward Flow)</div>
+                    <div style="display: flex; justify-content: space-around; width: 100%; margin-top: 15px;">
+                        <div class="flow-block" style="border-color:#4FACFE; flex:1; margin:0 5px;">
+                            <strong>无损直连通道 (Identity Path)</strong>
+                            <div style="color:var(--success);">分量: 100%</div>
+                            <div style="font-family:monospace; color:#4FACFE;">[0.8, -0.4, 0.5]</div>
+                        </div>
+                        <div class="flow-block" style="border-color:#FF5E62; flex:1; margin:0 5px;">
+                            <strong>子层通道 (Sublayer Path)</strong>
+                            <div>梯度权重 dF/dx: 0.1</div>
+                            <div style="font-family:monospace; color:#FF5E62;">[0.08, -0.04, 0.05]</div>
+                        </div>
+                    </div>
+                    <div class="flow-block" style="border-color:var(--accent); width:100%; margin-top:15px;">
+                        <strong>最终传回输入 dL/dx</strong>
+                        <div style="font-family:monospace; font-size:1.1rem; color:var(--accent);">[0.88, -0.44, 0.55]</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function runResidual() {
+                const x1 = parseFloat(document.getElementById('res-x1').value) || 0;
+                const x2 = parseFloat(document.getElementById('res-x2').value) || 0;
+                const x3 = parseFloat(document.getElementById('res-x3').value) || 0;
+
+                const f1 = parseFloat(document.getElementById('res-f1').value) || 0;
+                const f2 = parseFloat(document.getElementById('res-f2').value) || 0;
+                const f3 = parseFloat(document.getElementById('res-f3').value) || 0;
+
+                const x = [x1, x2, x3];
+                const f = [f1, f2, f3];
+                const y = [x1+f1, x2+f2, x3+f3];
+
+                document.getElementById('res-disp-x').textContent = `[ ${x.map(v=>v.toFixed(2)).join(', ')} ]`;
+                document.getElementById('res-disp-f').textContent = `[ ${f.map(v=>v.toFixed(2)).join(', ')} ]`;
+                document.getElementById('res-disp-y').textContent = `[ ${y.map(v=>v.toFixed(2)).join(', ')} ]`;
+            }
+
+            function switchResMode(mode) {
+                document.querySelectorAll('.res-mode-btn').forEach(btn => btn.classList.remove('active'));
+                event.target.classList.add('active');
+
+                if(mode === 'forward') {
+                    document.getElementById('res-forward-area').style.display = 'block';
+                    document.getElementById('res-backward-area').style.display = 'none';
+                } else {
+                    document.getElementById('res-forward-area').style.display = 'none';
+                    document.getElementById('res-backward-area').style.display = 'block';
+                }
+            }
+
+            document.querySelectorAll('#res-forward-area input').forEach(input => {
+                input.addEventListener('input', runResidual);
+            });
+
+            runResidual();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

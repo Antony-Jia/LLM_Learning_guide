@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>15 Self-Instruct (Instruction Bootstrapping) - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>15 Self-Instruct (Instruction Bootstrapping)</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>Self-Instruct 是 Tong et al.（华盛顿大学 + Meta + NYU）于 2022 年底提出的方法，论文标题为 "Self-Instruct: Aligning Language Models with Self-Generated Instructions"。它的核心思想极其简洁而优雅：<strong>让语言模型自己生成训练数据来微调自己</strong>，从而以极低的成本将一个普通预训练模型转化为能遵循指令的助手模型。</p>
+<p><strong>核心问题</strong>：2022 年，InstructGPT/ChatGPT 展示了指令微调的威力，但高质量的"指令-回答"对数据极其稀缺。人工编写一条高质量指令数据可能需要 10~30 分钟，构建数万条数据集（如 InstructGPT 的 SFT 数据）成本数万美元。Self-Instruct 的洞察是：<strong>一个预训练语言模型（即使是 GPT-3 级别）已经"见过"海量的指令式文本（如论坛问答、教程、FAQ），它有能力自己生成类似的指令数据</strong>。</p>
+<p><strong>Self-Instruct 的四步流程</strong>：</p>
+<p>1. <strong>种子任务（Seed Tasks）</strong>：人工编写少量（约 175 条）高质量的"指令-输入-输出"三元组作为种子，覆盖分类、生成、翻译、问答等多种任务类型。<br>2. <strong>指令生成（Instruction Generation）</strong>：以种子任务为 few-shot 示例，让语言模型生成新的指令。<br>3. <strong>指令过滤（Instruction Filtering）</strong>：用 ROUGE-L 相似度过滤掉与已有指令过于相似的新指令，保证多样性。<br>4. <strong>输入输出生成（Instance Generation）</strong>：对保留下的新指令，让模型生成对应的输入和输出，再经过格式过滤和去重，得到最终的训练数据。</p>
+<p>用这些自动生成的数据微调基础模型，即可得到一个能遵循指令的模型。Self-Instruct 论文显示，用 GPT-3 自动生成的 5 万条数据微调 LLaMA，得到的 Alpaca 模型在人类评估中接近 InstructGPT 的效果——而成本仅约 500 美元（API 调用费）。</p>
+<p>在 Transformer 发展史中，Self-Instruct 的地位是：<strong>它开创了"数据自我合成（data self-synthesis）"范式</strong>，证明了指令微调的数据瓶颈可以用模型自身能力来突破。此后 Alpaca、Vicuna、BELLE、Unnatural Instructions 等大量工作都直接采用或改进了 Self-Instruct 流程。</p>
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>数据来源</th><th>成本</th><th>数据规模</th><th>质量</th><th>代表模型</th></tr></thead><tbody><tr><td>人工标注</td><td>人类编写</td><td>极高</td><td>1~5万</td><td>高</td><td>InstructGPT</td></tr><tr><td>Self-Instruct</td><td>模型自生成</td><td>极低</td><td>5~10万</td><td>中</td><td>Alpaca</td></tr><tr><td>FLAN</td><td>公开数据集整理</td><td>中</td><td>1,836任务</td><td>高</td><td>FLAN-T5</td></tr><tr><td>ShareGPT</td><td>用户真实对话</td><td>低</td><td>7万+</td><td>中高</td><td>Vicuna</td></tr><tr><td>Unnatural Instructions</td><td>改进Self-Instruct</td><td>低</td><td>24万</td><td>中</td><td>-</td></tr><tr><td>Dolly 15K</td><td>员工人工编写</td><td>中</td><td>1.5万</td><td>高</td><td>Dolly</td></tr></tbody></table><strong>Self-Instruct vs FLAN</strong>：FLAN 依赖已有的公开 NLP 数据集（如 MNLI、SQuAD），将其重新格式化为指令形式。Self-Instruct 完全从模型生成，不依赖已有数据集。FLAN 质量更高但覆盖面窄（限于已有 NLP 任务），Self-Instruct 覆盖面广但质量参差。
+<p><strong>Self-Instruct vs Constitutional AI</strong>：CAI 用 AI 反馈生成偏好数据（排序），Self-Instruct 用 AI 生成指令数据（指令-回答对）。两者互补：Self-Instruct 适合 SFT 阶段，CAI 适合 RM/RL 阶段。</p>
+<p><strong>Self-Instruct vs Evol-Instruct</strong>：Evol-Instruct（WizardLM）在 Self-Instruct 基础上引入"进化"机制——通过提示词让指令逐步变得更复杂、更难，从而覆盖更难的任务。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Self-Instruct 论文</strong>：Wang et al., "Self-Instruct: Aligning Language Models with Self-Generated Instructions", ACL 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Alpaca</strong>：Taori et al., "Stanford Alpaca: An Instruction-following LLaMA Model", 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>FLAN</strong>：Wei et al., "Finetuned Language Models are Zero-Shot Learners", ICLR 2022.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Unnatural Instructions</strong>：Honovich et al., "Unnatural Instructions: Tuning Language Models with (Almost) No Human Labor", ACL 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Evol-Instruct</strong>：Xu et al., "WizardLM: Empowering Large Language Models to Follow Complex Instructions", 2023.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>BELLE</strong>：BELLE: Be Everyone's Large Language model Engine, 中文 Self-Instruct.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>ROUGE</strong>：Lin, "ROUGE: A Package for Automatic Evaluation of Summaries", ACL 2004.</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>代码参考</strong>：Self-Instruct 官方仓库 <code>https://github.com/yizhongw/self-instruct</code>。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>最长公共子序列 (LCS, Longest Common Subsequence)</td><td>ROUGE-L 指标的底层算法，衡量两条指令的文本相似度</td></tr><tr><td>ROUGE-L 指标</td><td>过滤冗余指令，确保新生成指令的多样性</td></tr><tr><td>精确率 $P$ 与召回率 $R$</td><td>ROUGE-L 的两个组件，衡量匹配的方向性</td></tr><tr><td>F-measure / F-beta 分数</td><td>ROUGE-L 的最终聚合形式，平衡精确率和召回率</td></tr><tr><td>动态规划 (Dynamic Programming)</td><td>LCS 的高效计算方法</td></tr><tr><td>Few-shot Prompting</td><td>以种子任务作为上下文示例引导模型生成</td></tr><tr><td>交叉熵损失</td><td>用生成的指令数据微调模型的训练目标</td></tr></tbody></table>### 2.1 最长公共子序列 (LCS)
+<p>给定两个序列 $X = [x_1, \dots, x_m]$ 和 $Y = [y_1, \dots, y_n]$，LCS 是同时出现在 $X$ 和 $Y$ 中的最长子序列（不要求连续，但要求顺序一致）。例如 $X = \text{"ABCBDAB"}$, $Y = \text{"BDCAB"}$，LCS 为 "BCAB" 或 "BDAB"，长度为 4。</p>
+<p>LCS 用动态规划计算，时间复杂度 $O(mn)$：</p>
+<p>$$\text{LCS}(i,j) = \begin{cases} 0 & \text{if } i=0 \text{ or } j=0 \\ \text{LCS}(i-1, j-1) + 1 & \text{if } x_i = y_j \\ \max(\text{LCS}(i-1, j), \text{LCS}(i, j-1)) & \text{if } x_i \neq y_j \end{cases}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 ROUGE-L 指标</h4>
+<p>ROUGE-L 基于 LCS 衡量文本相似度。设候选文本 $I_{new}$ 长度为 $|I_{new}|$，参考文本 $I_{old}$ 长度为 $|I_{old}|$，LCS 长度为 $L$：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">召回率（Recall）：$R_L = \frac{L}{|I_{old}|}$，衡量参考文本中有多少被候选覆盖。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">精确率（Precision）：$P_L = \frac{L}{|I_{new}|}$，衡量候选文本中有多少匹配到参考。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">F-measure：$F_\beta = \frac{(1+\beta^2) R_L P_L}{R_L + \beta^2 P_L}$</li></ul>
+当 $\beta = 1$ 时为 F1 分数。Self-Instruct 中 $\beta$ 通常取 1.2（略偏召回率）。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.3 为什么用 ROUGE-L 而非编辑距离或 BLEU</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>BLEU</strong> 主要用于机器翻译评估，侧重精确率（n-gram 匹配），不适合指令去重。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>编辑距离</strong> 计算成本高（$O(mn)$ 但常数更大），且对词序敏感度不如 LCS。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>ROUGE-L</strong> 基于 LCS，对词序有一定容忍度，且同时考虑精确率和召回率，适合衡量"两条指令是否在表达相似的任务"。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 ROUGE-L 计算</h4>
+<p>设新生成指令 $I_{new}$，已有指令池 $\mathbf{I}_{pool} = \{I_1, I_2, \dots, I_N\}$。对每条已有指令 $I_{old}$，计算 ROUGE-L：</p>
+<p>$$R_L = \frac{\text{LCS}(I_{new}, I_{old})}{|I_{old}|}, \qquad P_L = \frac{\text{LCS}(I_{new}, I_{old})}{|I_{new}|}$$</p>
+<p>$$\text{ROUGE-L}(I_{new}, I_{old}) = \frac{(1 + \beta^2) R_L P_L}{R_L + \beta^2 P_L}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 过滤决策</h4>
+<p>计算新指令与池中所有指令的最大相似度：</p>
+<p>$$\text{sim}_{max} = \max_{I_{old} \in \mathbf{I}_{pool}} \text{ROUGE-L}(I_{new}, I_{old})$$</p>
+<p>如果 $\text{sim}_{max} < \tau$（阈值通常 $\tau \approx 0.7$），则将 $I_{new}$ 加入指令池；否则丢弃。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 LCS 动态规划递推</h4>
+<p>$$\text{dp}[i][j] = \begin{cases} 0 & i=0 \text{ 或 } j=0 \\ \text{dp}[i-1][j-1] + 1 & I_{new}[i] = I_{old}[j] \\ \max(\text{dp}[i-1][j], \text{dp}[i][j-1]) & I_{new}[i] \neq I_{old}[j] \end{cases}$$</p>
+<p>最终 $\text{LCS} = \text{dp}[m][n]$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 指令微调的损失函数</h4>
+<p>用生成的指令数据集 $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^M$ 微调模型，损失为标准语言模型交叉熵（只在回答部分计算）：</p>
+<p>$$\mathcal{L}_{SFT}(\theta) = -\sum_{i=1}^M \sum_{t=1}^{|y_i|} \log \pi_\theta(y_{i,t} | x_i, y_{i,<t})$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 多样性度量</h4>
+<p>整个指令池的多样性可以用平均 pairwise 距离衡量：</p>
+<p>$$\text{Diversity}(\mathbf{I}_{pool}) = \frac{1}{N^2} \sum_{i \neq j} \left(1 - \text{ROUGE-L}(I_i, I_j)\right)$$</p>
+<p>ROUGE-L 过滤的目标就是维持高多样性。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 ROUGE-L 手算</h4>
+<p><strong>新指令</strong> $I_{new}$ = "请帮我写一封感谢信"（分词后：<code>[请, 帮, 我, 写, 一, 封, 感, 谢, 信]</code>，长度 9）</p>
+<p><strong>已有指令</strong> $I_{old}$ = "帮我给老师写一封感谢信"（分词后：<code>[帮, 我, 给, 老, 师, 写, 一, 封, 感, 谢, 信]</code>，长度 11）</p>
+<p><strong>LCS 计算</strong>（简化展示）：</p>
+<table><thead><tr><th></th><th></th><th>帮</th><th>我</th><th>给</th><th>老</th><th>师</th><th>写</th><th>一</th><th>封</th><th>感</th><th>谢</th><th>信</th></tr></thead><tbody><tr><td><strong>请</strong></td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td><strong>帮</strong></td><td>0</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td><strong>我</strong></td><td>0</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td></tr><tr><td><strong>写</strong></td><td>0</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td></tr><tr><td><strong>一</strong></td><td>0</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>3</td><td>4</td><td>4</td><td>4</td><td>4</td><td>4</td></tr><tr><td><strong>封</strong></td><td>0</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>3</td><td>4</td><td>5</td><td>5</td><td>5</td><td>5</td></tr><tr><td><strong>感</strong></td><td>0</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>6</td><td>6</td></tr><tr><td><strong>谢</strong></td><td>0</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>7</td></tr><tr><td><strong>信</strong></td><td>0</td><td>1</td><td>2</td><td>2</td><td>2</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td></tr></tbody></table>LCS = 8（"帮我写一封感谢信"）。
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$R_L = 8 / 11 \approx 0.727$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$P_L = 8 / 9 \approx 0.889$</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$\text{ROUGE-L} = \frac{(1+1) \times 0.727 \times 0.889}{0.727 + 0.889} = \frac{1.293}{1.616} \approx 0.800$</li></ul>
+由于 $0.800 > \tau = 0.7$，该新指令被<strong>丢弃</strong>（与已有指令过于相似）。
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 过滤决策对比</h4>
+<table><thead><tr><th>新指令</th><th>已有指令</th><th>ROUGE-L</th><th>决策 ($\tau=0.7$)</th></tr></thead><tbody><tr><td>"请帮我写一封感谢信"</td><td>"帮我给老师写一封感谢信"</td><td>0.80</td><td>丢弃</td></tr><tr><td>"解释量子纠缠的原理"</td><td>"帮我给老师写一封感谢信"</td><td>0.05</td><td>保留</td></tr><tr><td>"将以下英文翻译为中文"</td><td>"把下面的中文翻译成英文"</td><td>0.65</td><td>保留</td></tr><tr><td>"翻译以下英文为中文"</td><td>"将以下英文翻译为中文"</td><td>0.92</td><td>丢弃</td></tr></tbody></table>### 4.3 数据量与成本估算
+<p>Self-Instruct 论文的典型配置：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">种子任务：175 条（人工编写，约 10 小时）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">生成轮次：每轮生成 8 条新指令，约 5000 轮</li><li style="margin-bottom: 5px; color: var(--text-secondary);">过滤后保留：约 50,000 条指令（过滤率约 50%）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">每条指令生成 1 个实例，最终约 50,000 条训练数据</li><li style="margin-bottom: 5px; color: var(--text-secondary);">API 成本（用 GPT-3）：约 $500</li></ul><br>对比 InstructGPT 的人工标注：约 $100,000+。Self-Instruct 成本降低约 200 倍。</p>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 LCS 计算</h4>
+<p><pre><code class="language-python">def lcs_length(x, y):
+    &quot;&quot;&quot;
+    计算两个序列的最长公共子序列长度
+    x, y: list of tokens (或字符串列表)
+    返回: LCS 长度
+    &quot;&quot;&quot;
+    m, n = len(x), len(y)
+    # dp[i][j] = x[:i] 和 y[:j] 的 LCS 长度
+    dp = [[0] * (n + 1) for _ in range(m + 1)]
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            if x[i-1] == y[j-1]:
+                dp[i][j] = dp[i-1][j-1] + 1
+            else:
+                dp[i][j] = max(dp[i-1][j], dp[i][j-1])
+    return dp[m][n]</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 ROUGE-L 计算</h4>
+<p><pre><code class="language-python">def rouge_l(new_tokens, old_tokens, beta=1.2):
+    &quot;&quot;&quot;
+    计算 ROUGE-L 分数
+    new_tokens, old_tokens: 分词后的 token 列表
+    &quot;&quot;&quot;
+    lcs_len = lcs_length(new_tokens, old_tokens)
+    if lcs_len == 0:
+        return 0.0
+    
+    # 召回率：LCS / 参考文本长度
+    recall = lcs_len / len(old_tokens)
+    # 精确率：LCS / 候选文本长度
+    precision = lcs_len / len(new_tokens)
+    
+    # F-beta 分数
+    beta_sq = beta ** 2
+    if recall + precision == 0:
+        return 0.0
+    return (1 + beta_sq) * recall * precision / (recall + beta_sq * precision)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 指令过滤</h4>
+<p><pre><code class="language-python">def should_keep(new_instruction, instruction_pool, tau=0.7, beta=1.2):
+    &quot;&quot;&quot;
+    判断新指令是否应加入池中
+    返回: (是否保留, 最大相似度)
+    &quot;&quot;&quot;
+    new_tokens = list(new_instruction)  # 简化：按字符分词
+    
+    max_sim = 0.0
+    for old_instruction in instruction_pool:
+        old_tokens = list(old_instruction)
+        sim = rouge_l(new_tokens, old_tokens, beta)
+        max_sim = max(max_sim, sim)
+    
+    return max_sim &lt; tau, max_sim</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.4 Self-Instruct 生成流程</h4>
+<p><pre><code class="language-python">def self_instruct_pipeline(model, tokenizer, seed_tasks, num_rounds=5000, 
+                           tau=0.7, gen_per_round=8):
+    &quot;&quot;&quot;
+    Self-Instruct 完整流程（简化版）
+    &quot;&quot;&quot;
+    instruction_pool = [task[&#x27;instruction&#x27;] for task in seed_tasks]
+    dataset = list(seed_tasks)  # 初始包含种子任务
+    
+    for round_idx in range(num_rounds):
+        # 1. 随机采样 few-shot 示例
+        examples = random.sample(seed_tasks, min(8, len(seed_tasks)))
+        
+        # 2. 构造生成提示词
+        prompt = format_instruction_prompt(examples)
+        
+        # 3. 让模型生成新指令
+        new_instructions = model.generate(prompt, num_return_sequences=gen_per_round)
+        
+        for inst in new_instructions:
+            # 4. 过滤：ROUGE-L 去重
+            keep, sim = should_keep(inst, instruction_pool, tau)
+            if keep:
+                instruction_pool.append(inst)
+                
+                # 5. 生成对应的输入和输出
+                instance = generate_instance(model, tokenizer, inst)
+                if instance is not None:
+                    dataset.append(instance)
+    
+    return dataset</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.5 用生成数据微调</h4>
+<p><pre><code class="language-python">def finetune_with_self_instruct(model, dataset, optimizer, epochs=3):
+    &quot;&quot;&quot;用 Self-Instruct 生成的数据微调模型&quot;&quot;&quot;
+    for epoch in range(epochs):
+        for item in dataset:
+            # 构造输入：指令 + 输入 + 输出
+            input_text = format_input(item[&#x27;instruction&#x27;], item.get(&#x27;input&#x27;, &#x27;&#x27;))
+            output_text = item[&#x27;output&#x27;]
+            full_text = input_text + output_text
+            
+            # 只在输出部分计算损失
+            inputs = tokenizer(full_text, return_tensors=&quot;pt&quot;)
+            labels = tokenizer(full_text, return_tensors=&quot;pt&quot;)[&quot;input_ids&quot;]
+            # 将输入部分标签设为 -100（不计算损失）
+            input_len = len(tokenizer(input_text)[&quot;input_ids&quot;])
+            labels[0, :input_len] = -100
+            
+            outputs = model(**inputs, labels=labels)
+            loss = outputs.loss
+            loss.backward()
+            optimizer.step()
+            optimizer.zero_grad()</code></pre></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <p>1. <strong>LCS 的分词粒度</strong>：ROUGE-L 在词级别还是字符级别计算会影响结果。中文通常按字符分词（因为中文分词本身有歧义），英文按空格分词。论文中英文用词级别。<br>2. <strong>$\tau$ 阈值的调节</strong>：$\tau$ 太低（如 0.5）会导致大量相似指令通过，多样性不足；$\tau$ 太高（如 0.9）会过度过滤，数据量不足。论文推荐 0.7。<br>3. <strong>few-shot 示例的采样策略</strong>：每次生成时从种子任务中随机采样 6~8 条作为示例。采样策略影响生成指令的分布——如果种子任务偏向某类任务（如分类），生成的指令也会偏向该类。需要确保种子任务覆盖多样类型。<br>4. <strong>指令格式过滤</strong>：除了 ROUGE-L 过滤，还需要过滤掉格式不合法的指令（如包含特殊字符、过长/过短、不是祈使句等）。论文中有一系列启发式规则。<br>5. <strong>输入输出生成的一致性</strong>：生成输入和输出时，需要确保输出确实"回答"了输入。可以用模型自评（让模型判断输出是否正确回答了输入）来过滤低质量实例。<br>6. <strong>生成温度</strong>：指令生成阶段用较高温度（$T \approx 0.7$）以增加多样性；输入输出生成阶段用较低温度（$T \approx 0.3$）以保证质量。<br>7. <strong>分类任务 vs 生成任务的处理</strong>：分类任务的输出是固定标签集，生成任务的输出是自由文本。Self-Instruct 在生成实例时需要区分这两类，对分类任务确保输出在合法标签集内。<br>8. <strong>去重的计算成本</strong>：对每条新指令，需要与池中所有已有指令计算 ROUGE-L。当池增长到数万条时，计算成本显著。可以用 MinHash 或 LSH 做近似去重加速。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <p><strong>论文</strong>：Wang et al., "Self-Instruct: Aligning Language Models with Self-Generated Instructions", 2022 (ACL 2023 Outstanding Paper).</p>
+<p><strong>时代背景</strong>：2022 年下半年，InstructGPT 和 FLAN 证明了指令微调的有效性，但高质量指令数据极度稀缺。FLAN 用了 1,836 个标注任务（人工整理），InstructGPT 用了约 13,000 条 SFT 数据。对于资源有限的研究者，构建类似规模的数据集几乎不可能。</p>
+<p><strong>核心动机</strong>：<br>1. <strong>数据民主化</strong>：让任何拥有 API 访问权限的人都能构建指令数据集，降低对齐研究的门槛。<br>2. <strong>利用模型已有知识</strong>：预训练模型已经见过海量指令式文本，不需要从零教它"什么是指令"，只需激活和引导这种能力。<br>3. <strong>多样性自动化</strong>：人工编写指令容易陷入思维定势（都写类似的问题），模型生成更容易覆盖长尾多样性。</p>
+<p><strong>后续影响</strong>：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Alpaca</strong>（Stanford）：用 Self-Instruct 从 GPT-3.5 生成 52K 数据微调 LLaMA，成本 $500，效果接近 GPT-3.5。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Vicuna</strong>：用 ShareGPT 的真实对话数据（也是用户与 ChatGPT 的交互），部分受 Self-Instruct 启发。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>BELLE</strong>：中文版本的 Self-Instruct。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Unnatural Instructions</strong>：改进 Self-Instruct 的生成策略，生成更多样化的指令。</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <p>1. <strong>种子任务的设计</strong>：<br>   - 数量：100~200 条即可，不需要太多。<br>   - 覆盖度：确保覆盖分类、生成、翻译、摘要、问答、推理、数学、创意写作等多种任务类型。<br>   - 质量：每条种子任务应有清晰的指令、输入和标准输出。质量比数量重要——低质量种子会"污染"生成过程。<br>2. <strong>生成数量与过滤率</strong>：通常过滤率在 40%~60%。如果过滤率太低（<20%），说明 $\tau$ 太低或种子多样性不足；如果太高（>80%），说明生成模型太弱或 $\tau$ 太高。<br>3. <strong>数据规模</strong>：5 万~10 万条指令数据通常足以微调出一个不错的指令模型。更多数据收益递减。<br>4. <strong>模型选择</strong>：生成数据用的模型应足够强（如 GPT-3.5/GPT-4 或 LLaMA-2-70B）。用太弱的模型生成的数据质量差，微调效果反而下降。<br>5. <strong>微调策略</strong>：用标准 SFT 即可，不需要 RLHF。学习率 $2\times 10^{-5}$，3~5 个 epoch，batch size 64~128。<br>6. <strong>迭代 Self-Instruct</strong>：可以用微调后的模型再次生成数据（第二轮 Self-Instruct），质量可能更高。但要注意防止"模型坍缩"（生成的数据越来越同质化）。<br>7. <strong>混合真实数据</strong>：如果有少量真实人类标注数据，混合到 Self-Instruct 数据中可以显著提升质量。</p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <p>1. <strong>"Self-Instruct 生成的数据质量等于人工数据"</strong>——不完全。Self-Instruct 数据在"格式"和"多样性"上接近人工，但在"深度"和"准确性"上可能不足，尤其是需要专业知识的任务（如数学推理、代码生成）。<br>2. <strong>"种子任务越多越好"</strong>——错误。种子任务的作用是提供 few-shot 示例，太多反而可能限制生成的多样性（模型更倾向于模仿种子模式）。100~200 条精心设计的种子通常优于 1000 条随意的种子。<br>3. <strong>"ROUGE-L 阈值越高越好"</strong>——错误。$\tau$ 过高会丢弃大量合理指令（因为很多自然语言指令在措辞上相似但语义不同），导致数据量不足。<br>4. <strong>忽视生成模型的偏差</strong>：如果生成模型本身有偏差（如偏好生成英语指令、偏好生成分类任务），生成的数据集也会有偏差。需要监控任务类型分布。<br>5. <strong>"Self-Instruct 可以完全替代人工标注"</strong>——夸大。Self-Instruct 适合快速构建原型和降低成本，但对于生产级模型，仍需要人工审核和质量控制。<br>6. <strong>指令与输入/输出的不一致</strong>：模型可能生成"指令是翻译任务，但输出是摘要"这种不一致数据。需要格式校验。<br>7. <strong>LCS 计算的效率陷阱</strong>：对长指令（>100 tokens），LCS 的 $O(mn)$ 复杂度可能成为瓶颈。实际中可以先做快速预筛（如 Jaccard 相似度），只对预筛通过的指令计算 ROUGE-L。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Bootstrapped Instruction Generator</h3>
+            <p class="description">点击按钮基于已有的“种子任务”引导生成新指令，并自动进行 ROUGE-L 相似度去重过滤。</p>
+
+            <div class="card math-block" style="background: rgba(255,255,255,0.015);">
+                <h5>已有种子任务池 (Task Pool):</h5>
+                <div id="self-pool" class="vocab-tags"></div>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-bottom: 20px;">
+                <button class="btn" id="self-gen-btn">从大模型引导新任务 (Generate)</button>
+            </div>
+
+            <div class="card step-card" id="self-result-box" style="display:none;">
+                <h5 style="color:var(--accent);">LLM 候选生成指令: <span id="self-candidate" style="color:#fff; font-family:monospace;"></span></h5>
+                <div style="margin-top:10px; font-size:0.9rem;" id="self-eval-log"></div>
+            </div>
+        </div>
+        <script>
+            let taskPool = ["做一份工作总结", "给我讲个冷笑话", "编写一段排序算法"];
+            const candidates = [
+                { text: "帮我写一封工作总结", dup: true, reason: "与 '做一份工作总结' 相似度 0.81 > 0.70" },
+                { text: "推荐三部好看的科幻电影", dup: false, reason: "相似度均低于 0.35" },
+                { text: "帮我修改一段冒泡排序代码", dup: true, reason: "与 '编写一段排序算法' 相似度 0.74 > 0.70" },
+                { text: "如何制作一份意大利面", dup: false, reason: "相似度均低于 0.20" }
+            ];
+            let genIndex = 0;
+
+            function renderPool() {
+                const container = document.getElementById('self-pool');
+                container.innerHTML = '';
+                taskPool.forEach(t => {
+                    const span = document.createElement('span');
+                    span.className = 'vocab-tag';
+                    span.style.borderColor = 'var(--success)';
+                    span.textContent = t;
+                    container.appendChild(span);
+                });
+            }
+
+            function generateTask() {
+                const cand = candidates[genIndex % candidates.length];
+                genIndex++;
+
+                document.getElementById('self-result-box').style.display = 'block';
+                document.getElementById('self-candidate').textContent = `"${cand.text}"`;
+                
+                const log = document.getElementById('self-eval-log');
+                if (cand.dup) {
+                    log.innerHTML = `<span style="color:var(--accent-pink)">❌ 过滤失败：${cand.reason}，样本被丢弃。</span>`;
+                } else {
+                    log.innerHTML = `<span style="color:var(--success)">✅ 过滤通过：${cand.reason}，新任务已加入池中！</span>`;
+                    if (!taskPool.includes(cand.text)) {
+                        taskPool.push(cand.text);
+                        renderPool();
+                    }
+                }
+            }
+
+            document.getElementById('self-gen-btn').addEventListener('click', generateTask);
+            renderPool();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

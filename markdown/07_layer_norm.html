@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>07 LayerNorm - Transformer Math Guide Visualization</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 30px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.9rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.8rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 45px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 8px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin-bottom: 24px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-top: 36px;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+}
+
+h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+p {
+    font-size: 0.97rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+}
+
+.description {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 242, 254, 0.3);
+}
+
+.btn:active {
+    transform: translateY(0);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: none;
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+.control-group label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.9rem;
+    outline: none;
+    transition: var(--transition);
+}
+
+input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--accent);
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+pre[class*="language-"] {
+    margin-top: 15px;
+    margin-bottom: 25px;
+    border-radius: 12px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.85rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 0.9rem;
+}
+
+th, td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+tr:hover {
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.03);
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 4px 8px 8px 4px;
+    margin: 15px 0;
+    font-family: 'Cambria', 'Georgia', serif;
+}
+
+.math-block code {
+    background: none;
+    padding: 0;
+    font-size: 1.05rem;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.88rem;
+    color: var(--accent);
+}
+
+.vocab-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.vocab-tag {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.vocab-tag:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.vocab-tag.active {
+    background: rgba(0, 242, 254, 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.matrix-grid {
+    display: grid;
+    gap: 4px;
+    margin-top: 10px;
+}
+
+.matrix-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    text-align: center;
+    padding: 8px 4px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    border-radius: 4px;
+    transition: var(--transition);
+}
+
+.matrix-cell.highlighted {
+    border-color: #fff;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+    z-index: 2;
+}
+
+.output-vector-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.output-vector-block {
+    background: rgba(16, 185, 129, 0.05);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.output-vector-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.vector-vals {
+    font-family: monospace;
+    font-weight: 600;
+    color: var(--success);
+}
+
+.pe-matrix-heatmap {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.matrix-text-render {
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.step-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.residual-flowchart {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.flow-block {
+    border: 1.5px solid;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: rgba(10, 15, 30, 0.8);
+    text-align: center;
+    min-width: 140px;
+}
+
+.flow-arrow {
+    margin: 8px 0;
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.ce-target-btn.active {
+    background: #FF5E62;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(255, 94, 98, 0.3);
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item" id="nav-item-01">
+            <a href="./01_token_embedding.html">
+                <span class="nav-item-num">01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-02">
+            <a href="./02_positional_encoding.html">
+                <span class="nav-item-num">02</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-03">
+            <a href="./03_self_attention.html">
+                <span class="nav-item-num">03</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-04">
+            <a href="./04_multi_head_attention.html">
+                <span class="nav-item-num">04</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-05">
+            <a href="./05_feed_forward.html">
+                <span class="nav-item-num">05</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-06">
+            <a href="./06_residual_connection.html">
+                <span class="nav-item-num">06</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active" id="nav-item-07">
+            <a href="./07_layer_norm.html">
+                <span class="nav-item-num">07</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-08">
+            <a href="./08_softmax_cross_entropy.html">
+                <span class="nav-item-num">08</span>
+                <span>Softmax + Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-09">
+            <a href="./09_backpropagation.html">
+                <span class="nav-item-num">09</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>07 LayerNorm</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p><code>LayerNorm</code> 会对单个样本内部的特征维度做标准化，让数值分布更稳定。</p>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>均值</td><td>计算当前向量的中心</td></tr><tr><td>方差</td><td>计算当前向量的离散程度</td></tr><tr><td>标准差</td><td>做归一化缩放</td></tr><tr><td>仿射变换</td><td>再乘可学习参数并加偏置</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <p>先求均值和方差：</p>
+<p><code>mu = (1 / d) * sum(x_i)</code></p>
+<p><code>sigma^2 = (1 / d) * sum((x_i - mu)^2)</code></p>
+<p>归一化：</p>
+<p><code>x_hat = (x - mu) / sqrt(sigma^2 + eps)</code></p>
+<p>再缩放平移：</p>
+<p><code>y = gamma * x_hat + beta</code></p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <p>设：</p>
+<p><pre><code class="language-text">x = [1.0, 2.0, 3.0]</code></pre></p>
+<p>均值是 <code>2.0</code>。归一化后：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">小于均值的变成负数</li><li style="margin-bottom: 5px; color: var(--text-secondary);">大于均值的变成正数</li></ul>
+这能让不同层的数值范围更稳定。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现</h2>
+                <p><pre><code class="language-python">import torch
+import torch.nn as nn
+
+torch.manual_seed(0)
+
+x = torch.tensor([[1.0, 2.0, 3.0], [2.0, 4.0, 6.0]])
+
+mean = x.mean(dim=-1, keepdim=True)
+var = x.var(dim=-1, unbiased=False, keepdim=True)
+x_hat = (x - mean) / torch.sqrt(var + 1e-5)
+
+layer_norm = nn.LayerNorm(3)
+official = layer_norm(x)
+
+print(&quot;manual normalized:&quot;)
+print(x_hat)
+print(&quot;nn.LayerNorm output:&quot;)
+print(official)</code></pre></p>
+<p>对应独立代码文件：<code>../code/07_layer_norm.py</code></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>dim=-1</code> 表示沿最后一个维度做归一化。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>LayerNorm</code> 是对每个样本内部做，不是对整个 batch 一起做。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>LayerNorm Calculator (层归一化运算)</h3>
+            <p class="description">LayerNorm 独立的在每个样本内部做标准化。我们在下方模拟 2 个 token，每个维度是 3，查看对各个样本单独做特征归一化。</p>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top:15px;">
+                <div class="card" style="background: rgba(255,255,255,0.02)">
+                    <h5 style="color:var(--accent);">Token 1 (例如: "你")</h5>
+                    <div class="control-group">
+                        <label>向量特征 [x1, x2, x3]:</label>
+                        <div style="display:flex; gap:5px;">
+                            <input type="number" id="ln-t1-x1" value="1.0" step="0.5" style="width:55px;">
+                            <input type="number" id="ln-t1-x2" value="2.0" step="0.5" style="width:55px;">
+                            <input type="number" id="ln-t1-x3" value="3.0" step="0.5" style="width:55px;">
+                        </div>
+                    </div>
+                    <div id="ln-t1-stats" class="math-block" style="font-size:0.8rem; margin-top:10px;"></div>
+                </div>
+
+                <div class="card" style="background: rgba(255,255,255,0.02)">
+                    <h5 style="color:var(--success);">Token 2 (例如: "好")</h5>
+                    <div class="control-group">
+                        <label>向量特征 [x1, x2, x3]:</label>
+                        <div style="display:flex; gap:5px;">
+                            <input type="number" id="ln-t2-x1" value="2.0" step="0.5" style="width:55px;">
+                            <input type="number" id="ln-t2-x2" value="4.0" step="0.5" style="width:55px;">
+                            <input type="number" id="ln-t2-x3" value="6.0" step="0.5" style="width:55px;">
+                        </div>
+                    </div>
+                    <div id="ln-t2-stats" class="math-block" style="font-size:0.8rem; margin-top:10px;"></div>
+                </div>
+            </div>
+
+            <div class="control-grid-2" style="margin-top:20px;">
+                <div class="control-group">
+                    <label for="ln-gamma">可学习权重 Gamma (γ) (缩放): <span id="ln-gamma-val">1.0</span></label>
+                    <input type="range" id="ln-gamma" min="0.1" max="3.0" step="0.1" value="1.0">
+                </div>
+                <div class="control-group">
+                    <label for="ln-beta">可学习偏置 Beta (β) (平移): <span id="ln-beta-val">0.0</span></label>
+                    <input type="range" id="ln-beta" min="-2.0" max="2.0" step="0.1" value="0.0">
+                </div>
+            </div>
+
+            <div class="card math-block" style="margin-top:20px; background: rgba(16,185,129,0.05); border-color:var(--success);">
+                <h5>归一化后的输出结果 (Normalized y = γ * x_hat + β):</h5>
+                <div style="font-family:monospace; display:flex; flex-direction:column; gap:8px;">
+                    <div>Token 1 Output: <span id="ln-out-t1" style="color:var(--accent); font-weight:bold;">...</span></div>
+                    <div>Token 2 Output: <span id="ln-out-t2" style="color:var(--success); font-weight:bold;">...</span></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            function calculateLayerNorm() {
+                const gamma = parseFloat(document.getElementById('ln-gamma').value);
+                const beta = parseFloat(document.getElementById('ln-beta').value);
+                document.getElementById('ln-gamma-val').textContent = gamma.toFixed(1);
+                document.getElementById('ln-beta-val').textContent = beta.toFixed(1);
+
+                const t1 = [
+                    parseFloat(document.getElementById('ln-t1-x1').value) || 0,
+                    parseFloat(document.getElementById('ln-t1-x2').value) || 0,
+                    parseFloat(document.getElementById('ln-t1-x3').value) || 0
+                ];
+                const stats1 = getNormStats(t1, gamma, beta);
+                document.getElementById('ln-t1-stats').innerHTML = `
+                    均值 μ = ${stats1.mean.toFixed(2)}<br>
+                    方差 σ² = ${stats1.variance.toFixed(2)}<br>
+                    标准差 σ = ${Math.sqrt(stats1.variance + 1e-5).toFixed(2)}
+                `;
+                document.getElementById('ln-out-t1').textContent = `[ ${stats1.y.map(v=>v.toFixed(3)).join(', ')} ]`;
+
+                const t2 = [
+                    parseFloat(document.getElementById('ln-t2-x1').value) || 0,
+                    parseFloat(document.getElementById('ln-t2-x2').value) || 0,
+                    parseFloat(document.getElementById('ln-t2-x3').value) || 0
+                ];
+                const stats2 = getNormStats(t2, gamma, beta);
+                document.getElementById('ln-t2-stats').innerHTML = `
+                    均值 μ = ${stats2.mean.toFixed(2)}<br>
+                    方差 σ² = ${stats2.variance.toFixed(2)}<br>
+                    标准差 σ = ${Math.sqrt(stats2.variance + 1e-5).toFixed(2)}
+                `;
+                document.getElementById('ln-out-t2').textContent = `[ ${stats2.y.map(v=>v.toFixed(3)).join(', ')} ]`;
+            }
+
+            function getNormStats(arr, gamma, beta) {
+                const mean = arr.reduce((a,b)=>a+b, 0) / arr.length;
+                const variance = arr.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0) / arr.length;
+                const eps = 1e-5;
+                const x_hat = arr.map(v => (v - mean) / Math.sqrt(variance + eps));
+                const y = x_hat.map(vh => gamma * vh + beta);
+                return { mean, variance, y };
+            }
+
+            document.querySelectorAll('#ln-t1-x1, #ln-t1-x2, #ln-t1-x3, #ln-t2-x1, #ln-t2-x2, #ln-t2-x3').forEach(el => {
+                el.addEventListener('input', calculateLayerNorm);
+            });
+            document.getElementById('ln-gamma').addEventListener('input', calculateLayerNorm);
+            document.getElementById('ln-beta').addEventListener('input', calculateLayerNorm);
+
+            calculateLayerNorm();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

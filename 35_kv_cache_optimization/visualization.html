@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>35 KV Cache Compression - Transformer Math & AI Guide</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 20px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.85rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.75rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 30px 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 35px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 6px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 1.9rem;
+    font-weight: 800;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 30px;
+    margin-bottom: 12px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+}
+
+h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+h4 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+p {
+    font-size: 0.92rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+.description {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3);
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.control-group label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    outline: none;
+    width: 100%;
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 2px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+pre[class*="language-"] {
+    margin-top: 10px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.8rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 0.85rem;
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.02);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    border-radius: 0 6px 6px 0;
+    margin: 12px 0;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.82rem;
+    color: var(--accent);
+}
+
+/* Visualization elements */
+.grid-container {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 0.75rem;
+    transition: var(--transition);
+}
+
+.grid-cell.active {
+    border-color: var(--accent);
+    background: rgba(0, 242, 254, 0.05);
+}
+
+.chart-container {
+    background: rgba(15, 23, 42, 0.4);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item">
+            <a href="../markdown/01_token_embedding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/02_positional_encoding.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/03_self_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/04_multi_head_attention.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/05_feed_forward.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/06_residual_connection.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/07_layer_norm.html">
+                <span class="nav-item-num">1.01</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/08_softmax_cross_entropy.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Softmax & Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../markdown/09_backpropagation.html">
+                <span class="nav-item-num">1.01</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../02_bert/visualization.html">
+                <span class="nav-item-num">02</span>
+                <span>BERT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../03_gpt/visualization.html">
+                <span class="nav-item-num">03</span>
+                <span>GPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../04_gpt_2/visualization.html">
+                <span class="nav-item-num">04</span>
+                <span>GPT-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../05_scaling_laws/visualization.html">
+                <span class="nav-item-num">05</span>
+                <span>Scaling Laws</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../06_gpt_3/visualization.html">
+                <span class="nav-item-num">06</span>
+                <span>GPT-3</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../07_the_pile/visualization.html">
+                <span class="nav-item-num">07</span>
+                <span>The Pile</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../08_chinchilla/visualization.html">
+                <span class="nav-item-num">08</span>
+                <span>Chinchilla Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../09_palm/visualization.html">
+                <span class="nav-item-num">09</span>
+                <span>PaLM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../10_opt/visualization.html">
+                <span class="nav-item-num">10</span>
+                <span>OPT</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../11_bloom/visualization.html">
+                <span class="nav-item-num">11</span>
+                <span>BLOOM</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../12_llama/visualization.html">
+                <span class="nav-item-num">12</span>
+                <span>LLaMA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../13_instruct_gpt/visualization.html">
+                <span class="nav-item-num">13</span>
+                <span>InstructGPT (RLHF)</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../14_constitutional_ai/visualization.html">
+                <span class="nav-item-num">14</span>
+                <span>Constitutional AI</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../15_self_instruct/visualization.html">
+                <span class="nav-item-num">15</span>
+                <span>Self-Instruct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../16_lora/visualization.html">
+                <span class="nav-item-num">16</span>
+                <span>LoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../17_qlora/visualization.html">
+                <span class="nav-item-num">17</span>
+                <span>QLoRA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../18_flash_attention/visualization.html">
+                <span class="nav-item-num">18</span>
+                <span>FlashAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../19_flash_attention_2/visualization.html">
+                <span class="nav-item-num">19</span>
+                <span>FlashAttention-2</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../20_rope/visualization.html">
+                <span class="nav-item-num">20</span>
+                <span>RoPE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../21_alibi/visualization.html">
+                <span class="nav-item-num">21</span>
+                <span>ALiBi</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../22_mqa/visualization.html">
+                <span class="nav-item-num">22</span>
+                <span>MQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../23_gqa/visualization.html">
+                <span class="nav-item-num">23</span>
+                <span>GQA</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../24_speculative_decoding/visualization.html">
+                <span class="nav-item-num">24</span>
+                <span>Speculative Decoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../25_paged_attention/visualization.html">
+                <span class="nav-item-num">25</span>
+                <span>PagedAttention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../26_rag/visualization.html">
+                <span class="nav-item-num">26</span>
+                <span>RAG</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../27_chain_of_thought/visualization.html">
+                <span class="nav-item-num">27</span>
+                <span>Chain of Thought</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../28_tree_of_thoughts/visualization.html">
+                <span class="nav-item-num">28</span>
+                <span>Tree of Thoughts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../29_react/visualization.html">
+                <span class="nav-item-num">29</span>
+                <span>ReAct</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../30_dpo/visualization.html">
+                <span class="nav-item-num">30</span>
+                <span>DPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../31_orpo/visualization.html">
+                <span class="nav-item-num">31</span>
+                <span>ORPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../32_grpo/visualization.html">
+                <span class="nav-item-num">32</span>
+                <span>GRPO</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../33_mixture_of_experts/visualization.html">
+                <span class="nav-item-num">33</span>
+                <span>Mixture of Experts</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../34_deepseek_moe/visualization.html">
+                <span class="nav-item-num">34</span>
+                <span>DeepSeekMoE</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active">
+            <a href="../35_kv_cache_optimization/visualization.html">
+                <span class="nav-item-num">35</span>
+                <span>KV Cache Compression</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../36_test_time_scaling/visualization.html">
+                <span class="nav-item-num">36</span>
+                <span>Test-time Scaling</span>
+            </a>
+        </li>
+        
+        <li class="nav-item">
+            <a href="../37_muon_optimizer/visualization.html">
+                <span class="nav-item-num">37</span>
+                <span>Muon Optimizer</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>35 KV Cache Compression</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.1 背景与动机</h4>
+<p>在现代大语言模型（LLM）的自回归生成中，<strong>KV Cache（键值缓存）</strong>是加速推理的核心机制。每生成一个新 Token，模型需要用当前 Query 与所有历史 Token 的 Key 计算注意力。如果不缓存历史 Key/Value，每步都要重新计算所有历史 Token 的表示，复杂度为 $O(n^2)$。KV Cache 将历史 Key/Value 存储在显存中，使每步只需计算 $O(n)$，极大加速推理。</p>
+<p>然而，KV Cache 的<strong>显存占用随上下文长度线性增长</strong>：</p>
+<p>$$\text{KV Cache 显存} = 2 \times n_{\text{layer}} \times n_{\text{seq}} \times d_{\text{head}} \times n_{\text{head}} \times \text{bytes\_per\_element}$$</p>
+<p>以 LLaMA-2-70B 为例：80 层、64 个头、128 维头、FP16（2 字节），上下文 32K Token：</p>
+<p>$$2 \times 80 \times 32768 \times 128 \times 64 \times 2 \approx 10.7 \text{ GB}$$</p>
+<p>这还只是 KV Cache，加上模型参数（约 140GB FP16），单卡根本无法承载。当上下文扩展到 128K 甚至 1M Token 时，KV Cache 显存成为推理系统的<strong>头号瓶颈</strong>。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.2 核心发现：注意力稀疏性</h4>
+<p>H2O（Heavy Hitter Oracle，Zhang et al., 2023）的关键观察是：<strong>注意力分布高度稀疏</strong>。在生成过程中，绝大部分注意力权重集中在极少数 Token 上——这些 Token 被称为 <strong>Heavy Hitters（重度关注词）</strong>。而大量 Token（如介词、冠词、填充词）获得的注意力权重微乎其微。</p>
+<p>这意味着：那些低注意力 Token 的 Key/Value 缓存实际上对生成结果几乎没有贡献，但它们却占用了大量显存。<strong>如果能识别并淘汰这些无用 Token 的 KV 缓存，就能在几乎不损失生成质量的前提下大幅压缩显存。</strong></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.3 H2O 算法的核心思想</h4>
+<p>H2O 提出了一种<strong>动态 KV Cache 驱逐策略</strong>：</p>
+<p>1. 在生成过程中持续累积每个历史 Token 的注意力得分<br>2. 当缓存超过容量阈值时，保留两类 Token：<br>   - <strong>Recent Window</strong>：最近 $W$ 个 Token（保证局部流畅性）<br>   - <strong>Heavy Hitters</strong>：历史累积注意力得分最高的 $K-W$ 个 Token<br>3. 其余低分 Token 的 KV 缓存被<strong>永久驱逐（Evict）</strong></p>
+<p>实验表明，H2O 能实现 <strong>50%-80% 的 KV Cache 压缩</strong>，且生成质量几乎无损。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">1.4 在 Transformer 发展史中的位置</h4>
+<p>KV Cache 压缩是长上下文推理的关键技术。它处于"推理优化"技术线的核心位置：</p>
+<table><thead><tr><th>技术方向</th><th>代表方法</th><th>解决的问题</th></tr></thead><tbody><tr><td>KV Cache 机制</td><td>基础 KV Cache</td><td>避免重复计算</td></tr><tr><td>KV Cache 压缩</td><td>H2O, Scissorhands</td><td>减少显存占用</td></tr><tr><td>KV Cache 量化</td><td>KIVI, KVQuant</td><td>减少每个元素的存储位数</td></tr><tr><td>KV Cache 架构优化</td><td>MQA, GQA, MLA</td><td>减少头数/维度</td></tr><tr><td>注意力计算优化</td><td>FlashAttention, PagedAttention</td><td>减少计算/显存碎片</td></tr></tbody></table>H2O 属于"压缩"方向，与量化、架构优化正交，可以组合使用。
+            </div>
+            
+            <div class="card">
+                <h2>10. 与其他方法对比</h2>
+                <table><thead><tr><th>方法</th><th>压缩方式</th><th>需要重训练？</th><th>压缩率</th><th>质量损失</th></tr></thead><tbody><tr><td>H2O</td><td>驱逐低注意力 Token</td><td>否</td><td>50-80%</td><td>小</td></tr><tr><td>Scissorhands</td><td>类似 H2O + 持久性</td><td>否</td><td>50-70%</td><td>小</td></tr><tr><td>StreamingLLM</td><td>保留首尾 Token</td><td>否</td><td>任意</td><td>中（丢失中间信息）</td></tr><tr><td>KIVI（量化）</td><td>KV 元素 INT2/INT4 量化</td><td>否/轻量</td><td>2-4x</td><td>极小</td></tr><tr><td>H2O + 量化</td><td>驱逐 + 量化</td><td>否</td><td>10-20x</td><td>小</td></tr><tr><td>GQA/MQA</td><td>减少头数</td><td>是</td><td>4-8x</td><td>极小</td></tr><tr><td>MLA（DeepSeek）</td><td>低秩压缩 KV</td><td>是</td><td>10x+</td><td>极小</td></tr></tbody></table>### 10.1 H2O vs StreamingLLM
+<p>StreamingLLM 的策略更简单：保留序列开头的几个 Token（Attention Sink）+ 最近 $W$ 个 Token，驱逐所有中间 Token。它不需要计算累积注意力得分，但会丢失中间的重要信息。H2O 更智能，但需要维护累积得分。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">10.2 H2O vs 量化</h4>
+<p>H2O 减少 Token 数量（行压缩），量化减少每个元素的精度（列压缩）。两者正交，可组合使用达到更高压缩率。</p>
+            </div>
+            
+            <div class="card">
+                <h2>11. 扩展阅读</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>H2O 论文</strong>（Zhang et al., 2023）：《H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models》</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>Scissorhands</strong>（Liu et al., 2023）：类似的注意力得分驱逐策略</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>StreamingLLM</strong>（Xiao et al., 2023）：Attention Sink + Recent Window 的极简方案</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>KIVI</strong>（Liu et al., 2024）：KV Cache 的 2-bit 量化</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>KVQuant</strong>（Hooper et al., 2024）：KV Cache 量化综述</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>SnapKV</strong>（Li et al., 2024）：基于注意力模式的更精细 KV 压缩</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>DeepSeek-V2 MLA</strong>：通过低秩压缩从架构层面减少 KV Cache 大小</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>在本文中的作用</th></tr></thead><tbody><tr><td>注意力权重矩阵 $A$</td><td>理解 Token 间注意力分布，识别 Heavy Hitters</td></tr><tr><td>累积求和</td><td>计算每个历史 Token 的累积注意力得分 $S(t)$</td></tr><tr><td>Top-K 选择</td><td>从候选 Token 中选出累积得分最高的 Heavy Hitters</td></tr><tr><td>滑动窗口</td><td>Recent Window 保留最近 $W$ 个 Token 的数学描述</td></tr><tr><td>缓存替换策略</td><td>类似 LRU 的淘汰逻辑，但基于注意力得分而非时间</td></tr><tr><td>注意力掩码</td><td>驱逐 Token 后需要在 Attention Mask 中屏蔽对应位置</td></tr></tbody></table>### 2.1 注意力权重矩阵
+<p>在多头注意力中，第 $h$ 个头的注意力权重为：</p>
+<p>$$A^{(h)} = \text{softmax}\left(\frac{Q^{(h)} (K^{(h)})^T}{\sqrt{d_k}}\right)$$</p>
+<p>其中 $A^{(h)} \in \mathbb{R}^{n \times n}$，$A^{(h)}_{i,j}$ 表示第 $i$ 个 Query Token 对第 $j$ 个 Key Token 的注意力权重。在自回归生成中，$A$ 是下三角矩阵（因果掩码）。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">2.2 累积注意力得分</h4>
+<p>对于历史 Token $t$，其累积注意力得分定义为所有后续 Token 对它的注意力权重之和：</p>
+<p>$$S(t) = \sum_{\tau > t} A_{\tau, t}$$</p>
+<p>$S(t)$ 越大，说明 Token $t$ 被后续 Token 频繁关注，是 Heavy Hitter。</p>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.1 KV Cache 的基本结构</h4>
+<p>在生成第 $t$ 个 Token 时，KV Cache 存储所有历史 Token 的 Key 和 Value：</p>
+<p>$$K_{\text{cache}} = [k_1, k_2, \dots, k_{t-1}] \in \mathbb{R}^{(t-1) \times d_k}$$</p>
+<p>$$V_{\text{cache}} = [v_1, v_2, \dots, v_{t-1}] \in \mathbb{R}^{(t-1) \times d_v}$$</p>
+<p>当前 Token 的注意力输出：</p>
+<p>$$\text{Attn}(q_t) = \text{softmax}\left(\frac{q_t K_{\text{cache}}^T}{\sqrt{d_k}}\right) V_{\text{cache}}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.2 累积注意力得分</h4>
+<p>设当前生成了 $T$ 个 Token，历史 Token $t$（$1 \leq t \leq T$）的累积注意力得分为：</p>
+<p>$$\boxed{S(t) = \sum_{\tau=t+1}^{T} \bar{A}_{\tau, t}}$$</p>
+<p>其中 $\bar{A}_{\tau, t}$ 是所有注意力头上 $A^{(h)}_{\tau, t}$ 的平均（或某种聚合）：</p>
+<p>$$\bar{A}_{\tau, t} = \frac{1}{H} \sum_{h=1}^{H} A^{(h)}_{\tau, t}$$</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.3 H2O 驱逐策略</h4>
+<p>设缓存容量上限为 $K$，Recent Window 大小为 $W$（$W < K$）。当缓存中的 Token 数超过 $K$ 时：</p>
+<p><strong>保留集合</strong>：</p>
+<p>$$\text{Keep} = \underbrace{\{T-W+1, \dots, T\}}_{\text{Recent Window}} \cup \underbrace{\text{TopK}_{K-W}\left(\{S(t) \mid 1 \leq t \leq T-W\}\right)}_{\text{Heavy Hitters}}$$</p>
+<p><strong>驱逐集合</strong>：</p>
+<p>$$\text{Evict} = \{1, 2, \dots, T-W\} \setminus \text{Heavy Hitters}$$</p>
+<p>被驱逐 Token 的 Key 和 Value 从缓存中删除。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.4 驱逐后的注意力计算</h4>
+<p>驱逐后，$K_{\text{cache}}$ 和 $V_{\text{cache}}$ 只包含 Keep 集合中的 Token。注意力计算变为：</p>
+<p>$$\text{Attn}(q_t) = \text{softmax}\left(\frac{q_t K_{\text{keep}}^T}{\sqrt{d_k}}\right) V_{\text{keep}}$$</p>
+<p>其中 $K_{\text{keep}}, V_{\text{keep}}$ 只包含保留的 Token。被驱逐的位置在注意力计算中<strong>完全消失</strong>——不是被 mask 为 $-\infty$（那仍占计算量），而是物理上从缓存中删除。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.5 显存节省分析</h4>
+<p>原始 KV Cache 显存（单层单头）：</p>
+<p>$$M_{\text{full}} = 2 \times T \times d \times \text{bytes}$$</p>
+<p>H2O 压缩后：</p>
+<p>$$M_{\text{H2O}} = 2 \times K \times d \times \text{bytes}$$</p>
+<p>压缩率：</p>
+<p>$$\text{Compression Ratio} = \frac{M_{\text{H2O}}}{M_{\text{full}}} = \frac{K}{T}$$</p>
+<p>例如 $T=32768$，$K=4096$（保留 12.5%），压缩率为 12.5%，即节省 87.5% 显存。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">3.6 多头累积得分的聚合</h4>
+<p>不同注意力头可能关注不同的 Token。H2O 的实现中，累积得分可以按两种方式聚合：</p>
+<p>1. <strong>平均聚合</strong>：$S(t) = \sum_\tau \frac{1}{H}\sum_h A^{(h)}_{\tau,t}$（所有头平均后累加）<br>2. <strong>最大聚合</strong>：$S(t) = \sum_\tau \max_h A^{(h)}_{\tau,t}$（取所有头中最大注意力后累加）</p>
+<p>平均聚合更稳定，最大聚合更激进（倾向于保留至少有一个头强烈关注的 Token）。</p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.1 设定</h4>
+<p>生成句子：<code>"Apple is a great company and it produces excellent phones"</code></p>
+<p>缓存容量 $K=5$，Recent Window $W=2$。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.2 累积注意力得分</h4>
+<p>假设在生成完 <code>"phones"</code> 后，各 Token 的累积注意力得分如下：</p>
+<table><thead><tr><th>Token</th><th>位置</th><th>累积得分 $S(t)$</th><th>判定</th></tr></thead><tbody><tr><td>Apple</td><td>1</td><td>2.41</td><td>Heavy Hitter</td></tr><tr><td>is</td><td>2</td><td>0.12</td><td>低分</td></tr><tr><td>a</td><td>3</td><td>0.05</td><td>低分</td></tr><tr><td>great</td><td>4</td><td>0.87</td><td>Heavy Hitter</td></tr><tr><td>company</td><td>5</td><td>1.23</td><td>Heavy Hitter</td></tr><tr><td>and</td><td>6</td><td>0.08</td><td>低分</td></tr><tr><td>it</td><td>7</td><td>0.15</td><td>低分</td></tr><tr><td>produces</td><td>8</td><td>0.31</td><td>低分</td></tr><tr><td>excellent</td><td>9</td><td>0.44</td><td>边界</td></tr><tr><td>phones</td><td>10</td><td>—</td><td>Recent</td></tr></tbody></table>### 4.3 执行驱逐
+<p>当前缓存有 10 个 Token，超过容量 $K=5$。</p>
+<p>1. <strong>保留 Recent Window</strong>：最近 $W=2$ 个 Token → <code>excellent</code>(9), <code>phones</code>(10)<br>2. <strong>从剩余 Token 中选 Heavy Hitters</strong>：需要选 $K-W=3$ 个<br>   - 候选：位置 1-8（排除 Recent）<br>   - 按累积得分排序：<code>Apple</code>(2.41) > <code>company</code>(1.23) > <code>great</code>(0.87) > <code>produces</code>(0.31) > <code>it</code>(0.15) > <code>is</code>(0.12) > <code>and</code>(0.08) > <code>a</code>(0.05)<br>   - Top-3：<code>Apple</code>(1), <code>company</code>(5), <code>great</code>(4)<br>3. <strong>最终保留</strong>：{1, 4, 5, 9, 10} = <code>Apple, great, company, excellent, phones</code><br>4. <strong>驱逐</strong>：{2, 3, 6, 7, 8} = <code>is, a, and, it, produces</code></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.4 驱逐后的注意力计算</h4>
+<p>下一个 Token 生成时，$K_{\text{cache}}$ 和 $V_{\text{cache}}$ 只包含 5 个 Token 的 Key/Value：</p>
+<p>$$K_{\text{keep}} = [k_1, k_4, k_5, k_9, k_{10}]$$</p>
+<p>注意力计算只在这 5 个 Key 上进行，而非原始的 10 个。计算量和显存都减半。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">4.5 直觉解释</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>Apple</code> 被反复关注（2.41 分），因为后续 Token 经常需要回指主语</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>is, a, and</code> 等功能词几乎不被关注（<0.15 分），它们的作用是局部的，过了就不再需要</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>great, company</code> 获得中等关注，因为它们携带语义信息，后续推理可能需要回看</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现要点</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.1 H2O 驱逐核心逻辑</h4>
+<p><pre><code class="language-python">import torch
+
+def h2o_eviction_step(kv_cache, accum_scores, capacity=4, window=2):
+    &quot;&quot;&quot;
+    kv_cache:     [seq_len, dim]  当前 KV 缓存
+    accum_scores: [seq_len]       各 Token 的累积注意力得分
+    capacity:     int             缓存容量上限 K
+    window:       int             Recent Window 大小 W
+    &quot;&quot;&quot;
+    seq_len = kv_cache.shape[0]
+
+    # 如果未超容量，无需驱逐
+    if seq_len &lt;= capacity:
+        return kv_cache, torch.arange(seq_len)
+
+    # 1. 保留最近的 window 个 Token
+    recent_indices = list(range(seq_len - window, seq_len))
+
+    # 2. 从前面的 Token 中选 Heavy Hitters
+    candidate_indices = list(range(0, seq_len - window))
+    candidate_scores = accum_scores[candidate_indices]
+
+    # 选出得分最高的 (capacity - window) 个
+    n_heavy = capacity - window
+    topk_vals, topk_sub_idx = torch.topk(candidate_scores, n_heavy)
+    heavy_hitter_indices = [candidate_indices[i] for i in topk_sub_idx.tolist()]
+
+    # 3. 合并保留索引并排序
+    keep_indices = sorted(heavy_hitter_indices + recent_indices)
+
+    # 4. 重构缓存（物理删除被驱逐的 Token）
+    new_kv_cache = kv_cache[keep_indices]
+
+    return new_kv_cache, torch.tensor(keep_indices)</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.2 累积注意力得分更新</h4>
+<p><pre><code class="language-python">def update_accum_scores(accum_scores, attention_weights, current_pos):
+    &quot;&quot;&quot;
+    accum_scores:     [seq_len]       历史累积得分
+    attention_weights:[seq_len]       当前 Token 对所有历史 Token 的注意力
+    current_pos:      int             当前 Token 位置
+    &quot;&quot;&quot;
+    # 将当前 Token 的注意力权重累加到历史得分上
+    accum_scores[:current_pos] += attention_weights[:current_pos]
+    return accum_scores</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.3 完整生成循环（简化版）</h4>
+<p><pre><code class="language-python">def generate_with_h2o(model, prompt, max_new_tokens, capacity=64, window=16):
+    # 初始化
+    kv_cache = None
+    accum_scores = torch.zeros(2048)  # 预分配最大长度
+
+    # Prefill 阶段：处理 prompt
+    output = model(prompt, use_cache=True)
+    kv_cache = output.past_key_values  # [prompt_len, dim]
+    logits = output.logits[:, -1, :]
+    next_token = logits.argmax(dim=-1)
+
+    generated = [next_token]
+
+    for step in range(max_new_tokens):
+        # 1. 计算当前 Token 的注意力权重（用于更新累积得分）
+        attn_weights = model.get_last_attention_weights()  # [seq_len]
+        accum_scores[:len(attn_weights)] += attn_weights
+
+        # 2. 生成下一个 Token
+        output = model(next_token, past_key_values=kv_cache, use_cache=True)
+        kv_cache = output.past_key_values
+        logits = output.logits[:, -1, :]
+        next_token = logits.argmax(dim=-1)
+        generated.append(next_token)
+
+        # 3. 检查是否需要驱逐
+        cur_len = kv_cache[0].shape[1]  # 假设 [batch, heads, seq_len, dim]
+        if cur_len &gt; capacity:
+            # 对每一层每一头执行 H2O 驱逐
+            kv_cache = evict_kv_cache(kv_cache, accum_scores, capacity, window)
+
+    return generated</code></pre></p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">5.4 逐行解释</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>if seq_len <= capacity: return</code>：未超容量时不驱逐，避免不必要的开销。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>recent_indices = list(range(seq_len - window, seq_len))</code>：Recent Window 始终保留，保证局部连贯性。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>torch.topk(candidate_scores, n_heavy)</code>：从候选 Token 中选出累积得分最高的 Heavy Hitters。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>keep_indices = sorted(...)</code>：排序保证缓存中 Token 顺序与原始序列一致，位置编码正确。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>new_kv_cache = kv_cache[keep_indices]</code>：物理删除被驱逐 Token，释放显存。</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>accum_scores[:current_pos] += attention_weights</code>：每步更新累积得分，这是 H2O 的核心统计量。</li></ul>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.1 被驱逐 Token 的 Mask 处理</h4>
+<p>被驱逐的 Token <strong>物理上从缓存中删除</strong>，而非用 $-\infty$ mask。这意味着：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">Attention 计算的维度变小了（不是 $T$ 而是 $K$）</li><li style="margin-bottom: 5px; color: var(--text-secondary);">不能用传统的 causal mask，需要根据 <code>keep_indices</code> 重新构建位置映射</li><li style="margin-bottom: 5px; color: var(--text-secondary);">位置编码需要特殊处理：被驱逐后，剩余 Token 的"逻辑位置"与"物理位置"不再一致</li></ul><br><h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.2 多层一致性</h4></p>
+<p>KV Cache 是每层独立的。H2O 驱逐时，<strong>所有层必须驱逐相同的 Token 索引</strong>，否则不同层的序列长度不一致，会导致后续层计算出错。累积得分通常在最后一层或所有层平均后计算，然后统一应用到所有层。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.3 累积得分的衰减</h4>
+<p>有些实现引入得分衰减（exponential decay），让较早的注意力贡献逐渐淡出：</p>
+<p>$$S(t) \leftarrow \lambda \cdot S(t) + A_{\text{current}, t}$$</p>
+<p>其中 $\lambda \in (0,1)$ 是衰减因子。这使策略更关注近期注意力模式，适应生成过程中注意力焦点的转移。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.4 Recent Window 的必要性</h4>
+<p>为什么需要 Recent Window？因为最新生成的 Token 还没有机会积累注意力得分——它们只被当前 Token 关注了一次，累积得分必然很低。如果不强制保留它们，它们会立即被驱逐，导致生成不连贯。Recent Window 保证了"刚生成的 Token 至少存活 $W$ 步"。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">6.5 容量 $K$ 与 Window $W$ 的关系</h4>
+<p>必须满足 $W < K$，否则没有空间留给 Heavy Hitters。通常 $W$ 占 $K$ 的 25%-50%。</p>
+            </div>
+            
+            <div class="card">
+                <h2>7. 论文背景与动机</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.1 H2O 论文（Zhang et al., 2023）</h4>
+<p>论文《H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models》由 MIT-IBM Watson AI Lab 发表。论文的核心洞察来自对注意力分布的实证分析：在生成式推理中，少量"Heavy Hitter" Token 贡献了绝大部分注意力权重，而大量 Token 的注意力贡献可忽略。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.2 时代背景</h4>
+<p>2023 年，LLM 上下文窗口从 4K 快速扩展到 32K、128K（如 GPT-4-32K、Claude-100K）。KV Cache 显存成为推理部署的最大障碍。H2O 提供了一种无需修改模型结构、无需重训练的纯推理时优化方案，极具工程价值。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">7.3 相关工作：Scissorhands</h4>
+<p>Scissorhands（Liu et al., 2023）与 H2O 几乎同时提出，核心思想类似：基于注意力得分保留重要 Token。不同之处在于 Scissorhands 引入了"持久性"概念，将 Token 分为不同保留优先级。</p>
+            </div>
+            
+            <div class="card">
+                <h2>8. 工程实践与调参直觉</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.1 容量 $K$ 的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$K$ 太小：信息损失大，生成质量下降</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$K$ 太大：压缩效果不明显</li><li style="margin-bottom: 5px; color: var(--text-secondary);">经验值：$K$ 设为原始上下文长度的 10%-20% 通常能保持较好质量</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.2 Recent Window $W$ 的选择</h4>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">$W$ 太小：局部连贯性受损，可能出现语法错误</li><li style="margin-bottom: 5px; color: var(--text-secondary);">$W$ 太大：挤占 Heavy Hitters 的空间</li><li style="margin-bottom: 5px; color: var(--text-secondary);">经验值：$W$ 设为 $K$ 的 25%-50%</li></ul>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.3 驱逐频率</h4>
+<p>不需要每生成一个 Token 就执行一次驱逐（开销大）。可以每生成 $K-W$ 个 Token 执行一次批量驱逐，减少开销。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">8.4 与其他技术组合</h4>
+<p>H2O 可以与以下技术正交组合：<br><ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>KV 量化</strong>（如 KIVI）：先压缩 Token 数，再降低每个元素的精度</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>GQA/MQA</strong>：先减少头数，再压缩每头的缓存</li><li style="margin-bottom: 5px; color: var(--text-secondary);"><strong>PagedAttention</strong>：在分页管理基础上执行驱逐</li></ul></p>
+            </div>
+            
+            <div class="card">
+                <h2>9. 常见误区与陷阱</h2>
+                <h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.1 "驱逐 = Attention Mask"</h4>
+<p>不是。驱逐是<strong>物理删除</strong> KV 缓存中的条目，而非在 Attention Mask 中置 $-\infty$。后者仍占用显存和计算量，只是将注意力权重置零；前者真正释放了显存。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.2 "所有层可以独立驱逐"</h4>
+<p>错误。所有层必须驱逐<strong>相同的 Token 索引</strong>，否则不同层序列长度不一致。累积得分通常在所有层间共享或聚合后统一决策。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.3 "Recent Window 可以省略"</h4>
+<p>危险。省略 Recent Window 会导致刚生成的 Token 因累积得分低而立即被驱逐，造成生成不连贯。Recent Window 是保证流畅性的安全网。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.4 "驱逐后位置编码不变"</h4>
+<p>驱逐后，缓存的物理长度变短，但 Token 的逻辑位置（在原始序列中的位置）不变。需要维护一个"物理索引 → 逻辑位置"的映射，确保 RoPE 等位置编码正确应用。</p>
+<h4 style="color: var(--text-primary); margin-top: 18px; margin-bottom: 8px;">9.5 忽视累积得分的初始化</h4>
+<p>新 Token 加入缓存时，其累积得分应初始化为 0（或一个小值）。如果初始化为高值，会错误地将其识别为 Heavy Hitter。</p>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>H2O Cache Eviction Simulator</h3>
+            <p class="description">模拟 Heavy Hitter Oracle (H2O) 缓存淘汰。生成序列超出容量限制时，系统自动裁撤历史低注意力噪点。</p>
+
+            <div class="control-group">
+                <label>输入句子序列: ["Apple", "is", "a", "tech", "company", "and", "it", "makes", "iPhone"]</label>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-bottom: 20px;">
+                <button class="btn" id="h2o-btn">模拟运行 H2O 淘汰 (Compress Cache)</button>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;">
+                <div class="card" style="background:rgba(255,255,255,0.015);">
+                    <h5>原始缓存 Token 链:</h5>
+                    <div id="h2o-orig" class="vocab-tags"></div>
+                </div>
+                <div class="card" style="background:rgba(255,255,255,0.015); border-color:var(--success);">
+                    <h5>压缩保留后缓存 (Capacity=5):</h5>
+                    <div id="h2o-compressed" class="vocab-tags"></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            const h2oTokens = [
+                { text: "Apple", score: 2.5, type: "Heavy" },
+                { text: "is", score: 0.1, type: "Evicted" },
+                { text: "a", score: 0.2, type: "Evicted" },
+                { text: "tech", score: 1.8, type: "Heavy" },
+                { text: "company", score: 0.3, type: "Evicted" },
+                { text: "and", score: 0.05, type: "Evicted" },
+                { text: "it", score: 0.1, type: "Evicted" },
+                { text: "makes", score: 0.9, type: "Recent" },
+                { text: "iPhone", score: 1.2, type: "Recent" }
+            ];
+
+            function renderH2oOrig() {
+                const orig = document.getElementById('h2o-orig');
+                orig.innerHTML = '';
+                h2oTokens.forEach(t => {
+                    const span = document.createElement('span');
+                    span.className = 'vocab-tag';
+                    span.textContent = `${t.text} (${t.score})`;
+                    orig.appendChild(span);
+                });
+            }
+
+            function compressH2o() {
+                const comp = document.getElementById('h2o-compressed');
+                comp.innerHTML = '';
+                
+                h2oTokens.forEach(t => {
+                    if (t.type === "Heavy" || t.type === "Recent") {
+                        const span = document.createElement('span');
+                        span.className = 'vocab-tag';
+                        span.style.borderColor = t.type === "Recent" ? 'var(--accent)' : 'var(--success)';
+                        span.style.backgroundColor = t.type === "Recent" ? 'rgba(0,242,254,0.1)' : 'rgba(16,185,129,0.1)';
+                        span.textContent = `${t.text} (${t.score})`;
+                        comp.appendChild(span);
+                    }
+                });
+            }
+
+            document.getElementById('h2o-btn').addEventListener('click', compressH2o);
+            renderH2oOrig();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>

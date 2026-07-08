@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>04 Multi-Head Attention - Transformer Math Guide Visualization</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Prism.js for syntax highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <!-- KaTeX for math formula rendering -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {
+        delimiters: [
+            {left: '$$', right: '$$', display: true},
+            {left: '\\[', right: '\\]', display: true},
+            {left: '$', right: '$', display: false},
+            {left: '\\(', right: '\\)', display: false}
+        ],
+        throwOnError: false
+    });"></script>
+
+    <style>
+        
+:root {
+    --bg-primary: #0b0f19;
+    --bg-secondary: rgba(17, 24, 39, 0.7);
+    --border: rgba(255, 255, 255, 0.08);
+    --text-primary: #f3f4f6;
+    --text-secondary: #d1d5db;
+    --text-muted: #9ca3af;
+    --accent: #00F2FE;
+    --accent-gradient: linear-gradient(135deg, #00F2FE 0%, #4FACFE 100%);
+    --accent-pink: #FF5E62;
+    --success: #00FF87;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+
+/* Sidebar navigation */
+.sidebar {
+    width: 280px;
+    background-color: rgba(10, 15, 30, 0.85);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    flex-shrink: 0;
+}
+
+.logo-area {
+    margin-bottom: 30px;
+}
+
+.logo-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    background: var(--accent-gradient);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.logo-subtitle {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.nav-links {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    flex-grow: 1;
+    padding-right: 4px;
+}
+
+.nav-links::-webkit-scrollbar {
+    width: 4px;
+}
+.nav-links::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+}
+
+.nav-item a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 0.9rem;
+    border: 1px solid transparent;
+    transition: var(--transition);
+}
+
+.nav-item a:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    border-color: var(--border);
+}
+
+.nav-item.active a {
+    background: rgba(0, 242, 254, 0.1);
+    color: var(--accent);
+    border-color: rgba(0, 242, 254, 0.25);
+    font-weight: 600;
+}
+
+.nav-item-num {
+    font-family: monospace;
+    font-size: 0.8rem;
+    opacity: 0.6;
+}
+
+/* Main Split Layout */
+.main-wrapper {
+    display: flex;
+    flex-grow: 1;
+    width: calc(100% - 280px);
+    height: 100vh;
+}
+
+.panel {
+    height: 100%;
+    overflow-y: auto;
+    padding: 40px;
+}
+
+/* Theory explanation side (Left) */
+.theory-panel {
+    flex: 1.1;
+    border-right: 1px solid var(--border);
+    background-color: rgba(11, 15, 25, 0.95);
+    padding-right: 45px;
+}
+
+/* Visualization sandbox side (Right) */
+.visual-panel {
+    flex: 0.9;
+    background-color: rgba(9, 11, 20, 0.98);
+    position: sticky;
+    top: 0;
+}
+
+.panel::-webkit-scrollbar {
+    width: 8px;
+}
+.panel::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+}
+.panel::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Typography & Elements */
+h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin-bottom: 24px;
+    letter-spacing: -0.5px;
+}
+
+h2 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin-top: 36px;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+}
+
+h3 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+
+h4 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+p {
+    font-size: 0.97rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+}
+
+.description {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+/* Glassmorphism Cards */
+.card {
+    background-color: var(--bg-secondary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+    box-shadow: var(--card-shadow);
+}
+
+/* Interactive elements */
+.btn {
+    background: var(--accent-gradient);
+    color: #0b0f19;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 242, 254, 0.3);
+}
+
+.btn:active {
+    transform: translateY(0);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.btn-secondary {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+}
+
+.btn-secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    box-shadow: none;
+}
+
+.btn-secondary.active {
+    background: var(--accent);
+    color: #0b0f19;
+}
+
+.control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+.control-group label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+input[type="text"], input[type="number"], select {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.9rem;
+    outline: none;
+    transition: var(--transition);
+}
+
+input[type="text"]:focus, input[type="number"]:focus {
+    border-color: var(--accent);
+}
+
+input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+}
+
+.control-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+.control-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+pre[class*="language-"] {
+    margin-top: 15px;
+    margin-bottom: 25px;
+    border-radius: 12px;
+    border: 1px solid var(--border) !important;
+    background: rgba(10, 15, 30, 0.5) !important;
+    font-size: 0.85rem !important;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 0.9rem;
+}
+
+th, td {
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+
+th {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+tr:hover {
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.math-block {
+    background: rgba(0, 242, 254, 0.03);
+    border-left: 4px solid var(--accent);
+    padding: 12px 16px;
+    border-radius: 4px 8px 8px 4px;
+    margin: 15px 0;
+    font-family: 'Cambria', 'Georgia', serif;
+}
+
+.math-block code {
+    background: none;
+    padding: 0;
+    font-size: 1.05rem;
+}
+
+code {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 0.88rem;
+    color: var(--accent);
+}
+
+.vocab-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.vocab-tag {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.vocab-tag:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.vocab-tag.active {
+    background: rgba(0, 242, 254, 0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.matrix-grid {
+    display: grid;
+    gap: 4px;
+    margin-top: 10px;
+}
+
+.matrix-cell {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border);
+    text-align: center;
+    padding: 8px 4px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    border-radius: 4px;
+    transition: var(--transition);
+}
+
+.matrix-cell.highlighted {
+    border-color: #fff;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.3);
+    z-index: 2;
+}
+
+.output-vector-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.output-vector-block {
+    background: rgba(16, 185, 129, 0.05);
+    border: 1px solid rgba(16, 185, 129, 0.2);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.output-vector-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.vector-vals {
+    font-family: monospace;
+    font-weight: 600;
+    color: var(--success);
+}
+
+.pe-matrix-heatmap {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.matrix-text-render {
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.step-card {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.residual-flowchart {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.flow-block {
+    border: 1.5px solid;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: rgba(10, 15, 30, 0.8);
+    text-align: center;
+    min-width: 140px;
+}
+
+.flow-arrow {
+    margin: 8px 0;
+    font-family: monospace;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.ce-target-btn.active {
+    background: #FF5E62;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(255, 94, 98, 0.3);
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <div class="logo-area">
+            <div class="logo-title">Transformer Math</div>
+            <div class="logo-subtitle">Visualized Teaching</div>
+        </div>
+        <ul class="nav-links">
+        <li class="nav-item" id="nav-item-01">
+            <a href="./01_token_embedding.html">
+                <span class="nav-item-num">01</span>
+                <span>Token Embedding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-02">
+            <a href="./02_positional_encoding.html">
+                <span class="nav-item-num">02</span>
+                <span>Positional Encoding</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-03">
+            <a href="./03_self_attention.html">
+                <span class="nav-item-num">03</span>
+                <span>Self-Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item active" id="nav-item-04">
+            <a href="./04_multi_head_attention.html">
+                <span class="nav-item-num">04</span>
+                <span>Multi-Head Attention</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-05">
+            <a href="./05_feed_forward.html">
+                <span class="nav-item-num">05</span>
+                <span>Feed Forward Network</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-06">
+            <a href="./06_residual_connection.html">
+                <span class="nav-item-num">06</span>
+                <span>Residual Connection</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-07">
+            <a href="./07_layer_norm.html">
+                <span class="nav-item-num">07</span>
+                <span>LayerNorm</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-08">
+            <a href="./08_softmax_cross_entropy.html">
+                <span class="nav-item-num">08</span>
+                <span>Softmax + Cross Entropy</span>
+            </a>
+        </li>
+        
+        <li class="nav-item" id="nav-item-09">
+            <a href="./09_backpropagation.html">
+                <span class="nav-item-num">09</span>
+                <span>Backpropagation</span>
+            </a>
+        </li>
+        </ul>
+    </div>
+
+    <!-- Main Content Split Screen -->
+    <div class="main-wrapper">
+        <!-- Theory Panel (Left) -->
+        <div class="panel theory-panel">
+            <h1>04 Multi-Head Attention</h1>
+            
+            <div class="card">
+                <h2>1. 这个模块在做什么</h2>
+                <p>单头注意力只是在一个表示空间里看关系。<code>Multi-Head Attention</code> 会把向量拆成多个头，让每个头从不同角度理解序列关系。</p>
+            </div>
+            
+            <div class="card">
+                <h2>2. 所需数学知识</h2>
+                <table><thead><tr><th>数学知识</th><th>用途</th></tr></thead><tbody><tr><td>张量 reshape</td><td>把一个大向量拆成多个 head</td></tr><tr><td>分块矩阵思想</td><td>每个 head 使用一组独立投影</td></tr><tr><td>矩阵乘法</td><td>每个 head 单独做 attention</td></tr><tr><td>拼接</td><td>最后把多个 head 的输出合并</td></tr></tbody></table>
+            </div>
+            
+            <div class="card">
+                <h2>3. 核心公式</h2>
+                <p>第 <code>h</code> 个头：</p>
+<p><code>head_h = Attention(Q_h, K_h, V_h)</code></p>
+<p>拼接多个头：</p>
+<p><code>MultiHead(Q, K, V) = Concat(head_1, ..., head_H)W_O</code></p>
+            </div>
+            
+            <div class="card">
+                <h2>4. 小例子</h2>
+                <p>如果：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>d_model = 8</code></li><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>num_heads = 2</code></li></ul>
+那么每个头的维度就是：
+<p><code>head_dim = 8 / 2 = 4</code></p>
+<p>可以理解成：</p>
+<ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);">第一个头看语法关系</li><li style="margin-bottom: 5px; color: var(--text-secondary);">第二个头看语义关系</li></ul>
+这里只是直觉，不是硬规则。
+            </div>
+            
+            <div class="card">
+                <h2>5. PyTorch 实现</h2>
+                <p><pre><code class="language-python">import math
+import torch
+
+torch.manual_seed(0)
+
+batch_size = 1
+seq_len = 3
+d_model = 8
+num_heads = 2
+head_dim = d_model // num_heads
+
+X = torch.randn(batch_size, seq_len, d_model)
+W_q = torch.randn(d_model, d_model)
+W_k = torch.randn(d_model, d_model)
+W_v = torch.randn(d_model, d_model)
+W_o = torch.randn(d_model, d_model)
+
+Q = X @ W_q
+K = X @ W_k
+V = X @ W_v
+
+Q = Q.view(batch_size, seq_len, num_heads, head_dim).transpose(1, 2)
+K = K.view(batch_size, seq_len, num_heads, head_dim).transpose(1, 2)
+V = V.view(batch_size, seq_len, num_heads, head_dim).transpose(1, 2)
+
+scores = Q @ K.transpose(-2, -1) / math.sqrt(head_dim)
+weights = torch.softmax(scores, dim=-1)
+heads = weights @ V
+
+concat = heads.transpose(1, 2).contiguous().view(batch_size, seq_len, d_model)
+output = concat @ W_o
+
+print(&quot;weights shape:&quot;, weights.shape)
+print(&quot;concat shape:&quot;, concat.shape)
+print(&quot;output shape:&quot;, output.shape)</code></pre></p>
+<p>对应独立代码文件：<code>../code/04_multi_head_attention.py</code></p>
+            </div>
+            
+            <div class="card">
+                <h2>6. 看代码时重点关注什么</h2>
+                <ul style="margin-left: 20px; margin-bottom: 15px; line-height: 1.6;"><li style="margin-bottom: 5px; color: var(--text-secondary);"><code>view(...).transpose(...)</code> 是拆头的关键。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">每个 head 单独做一次 attention。</li><li style="margin-bottom: 5px; color: var(--text-secondary);">最后再把多个 head 拼回来。</li></ul>
+            </div>
+            
+        </div>
+
+        <!-- Sandbox Panel (Right) -->
+        <div class="panel visual-panel">
+            <h1>Interactive Playground</h1>
+            
+        <div class="card">
+            <h3>Multi-Head Attention Space Splitter (多头空间分块)</h3>
+            <p class="description">多头注意力将高维空间分割成几个子维度头独立分析，最后再融合成大矩阵。在下方调节滑块体验：</p>
+
+            <div class="control-grid-2">
+                <div class="control-group">
+                    <label for="mh-num-heads">多头数量 (num_heads): <span id="mh-num-heads-val">2</span></label>
+                    <input type="range" id="mh-num-heads" min="2" max="4" step="2" value="2">
+                </div>
+                <div class="control-group">
+                    <label for="mh-d-model">模型总维度 (d_model): <span id="mh-d-model-val">12</span></label>
+                    <input type="range" id="mh-d-model" min="8" max="24" step="4" value="12">
+                </div>
+            </div>
+
+            <div class="math-block" style="text-align: center; font-size: 0.95rem; margin-top:15px;">
+                计算得到每个头的维度 (head_dim) = <strong id="mh-head-dim" style="color:var(--accent);">6</strong>
+            </div>
+
+            <div id="mh-heads-area" style="display:grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top:20px;">
+            </div>
+
+            <div class="card math-block" style="margin-top:20px; background: rgba(255,255,255,0.01)">
+                <h5>张量变形流 (Tensor Shape Flow):</h5>
+                <div style="font-family: monospace; display:flex; flex-direction:column; gap:5px; font-size:0.85rem;">
+                    <div>Input X: <span style="color:var(--accent)">[Batch, SeqLen, d_model]</span></div>
+                    <div>↓ Project to Q, K, V</div>
+                    <div>Proj: <span style="color:var(--accent)">[Batch, SeqLen, d_model]</span></div>
+                    <div>↓ Reshape (拆头)</div>
+                    <div>Reshaped: <span style="color:var(--success)">[Batch, SeqLen, num_heads, head_dim]</span></div>
+                    <div>↓ Transpose (交换轴，为了让各头独立乘法)</div>
+                    <div>Transposed: <span style="color:var(--success)">[Batch, num_heads, SeqLen, head_dim]</span></div>
+                    <div>↓ MatMul & Softmax (计算各头注意力)</div>
+                    <div>Head Weights: <span style="color:var(--accent)">[Batch, num_heads, SeqLen, SeqLen]</span></div>
+                    <div>↓ Weights @ V</div>
+                    <div>Head Outputs: <span style="color:var(--success)">[Batch, num_heads, SeqLen, head_dim]</span></div>
+                    <div>↓ Concatenate (拼接头)</div>
+                    <div>Concat Out: <span style="color:var(--accent)">[Batch, SeqLen, d_model]</span></div>
+                </div>
+            </div>
+        </div>
+        <script>
+            let numHeads = 2;
+            let totalDModel = 12;
+            
+            function renderMultiHeads() {
+                const headDim = totalDModel / numHeads;
+                document.getElementById('mh-head-dim').textContent = headDim;
+                
+                const container = document.getElementById('mh-heads-area');
+                container.innerHTML = '';
+                container.style.gridTemplateColumns = `repeat(${numHeads === 4 ? 2 : numHeads}, 1fr)`;
+
+                const words = ["I", "love", "AI"];
+
+                for(let h=0; h<numHeads; h++) {
+                    const headCard = document.createElement('div');
+                    headCard.className = 'card';
+                    headCard.style.background = 'rgba(255,255,255,0.03)';
+                    headCard.innerHTML = `
+                        <h5 style="color: var(--accent); margin-bottom: 10px;">Head ${h+1} Attention Map</h5>
+                        <div class="matrix-grid" id="head-grid-${h}" style="grid-template-columns: repeat(3, 1fr);"></div>
+                    `;
+                    container.appendChild(headCard);
+
+                    const grid = document.getElementById(`head-grid-${h}`);
+                    
+                    for(let r=0; r<3; r++) {
+                        const exps = [];
+                        for(let c=0; c<3; c++) {
+                            let score = 0;
+                            if (h === 0) {
+                                score = r === c ? 2.5 : 0.5;
+                            } else if (h === 1) {
+                                score = c === r + 1 ? 2.8 : 0.2;
+                            } else if (h === 2) {
+                                score = c === r - 1 ? 2.4 : 0.4;
+                            } else {
+                                score = c === 2 ? 2.0 : 0.6;
+                            }
+                            exps.push(Math.exp(score + Math.random()*0.5));
+                        }
+                        const sum = exps.reduce((a,b)=>a+b,0);
+                        const weights = exps.map(e => e/sum);
+
+                        for(let c=0; c<3; c++) {
+                            const cell = document.createElement('div');
+                            cell.className = 'matrix-cell';
+                            const pct = (weights[c] * 100).toFixed(0);
+                            cell.innerHTML = `<strong>${pct}%</strong><br><span style="font-size:0.7rem">${words[r]}→${words[c]}</span>`;
+                            cell.style.backgroundColor = `rgba(16, 185, 129, ${weights[c] * 0.9})`;
+                            grid.appendChild(cell);
+                        }
+                    }
+                }
+            }
+
+            document.getElementById('mh-num-heads').addEventListener('input', (e) => {
+                numHeads = parseInt(e.target.value);
+                document.getElementById('mh-num-heads-val').textContent = numHeads;
+                renderMultiHeads();
+            });
+
+            document.getElementById('mh-d-model').addEventListener('input', (e) => {
+                totalDModel = parseInt(e.target.value);
+                document.getElementById('mh-d-model-val').textContent = totalDModel;
+                renderMultiHeads();
+            });
+
+            renderMultiHeads();
+        </script>
+    
+        </div>
+    </div>
+
+    <!-- Prism JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+</body>
+</html>
